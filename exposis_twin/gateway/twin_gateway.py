@@ -212,3 +212,35 @@ class TwinGateway:
                 snap = self.simulator.snapshot()
                 self.latest_snapshot = snap
                 await self.ws_server.broadcast(snap)
+
+
+async def async_main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="EXPOSIS 2026 Twin Gateway")
+    parser.add_argument("--mode", choices=["SIMULATION", "LIVE"], default="SIMULATION", help="Gateway mode")
+    parser.add_argument("--ws-port", type=int, default=8765, help="WebSocket port")
+    parser.add_argument("--mqtt-port", type=int, default=1884, help="MQTT EMQX port")
+    args = parser.parse_args()
+
+    gateway = TwinGateway(mode=args.mode, ws_port=args.ws_port, mqtt_port=args.mqtt_port)
+    await gateway.start()
+    try:
+        while True:
+            await asyncio.sleep(3600)
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        pass
+    finally:
+        await gateway.stop()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+    try:
+        asyncio.run(async_main())
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
