@@ -17,8 +17,9 @@ import time
 from typing import Any, Dict, Optional
 
 
-SUPPORTED_ARCHITECTURES = {"A1_HYBRID", "A2_EDGE"}
+SUPPORTED_ARCHITECTURES = {"A1_CENTRALIZED", "A1_HYBRID", "A2_EDGE"}
 SUPPORTED_SOURCES = {"LIVE", "SIMULATION"}
+SUPPORTED_NETWORKS = {"B1", "B2", "B3"}
 
 
 class DomainValidationError(ValueError):
@@ -56,6 +57,18 @@ class TwinSnapshot:
     actuation: Dict[str, Any]
     observability: Dict[str, Any]
     telemetryFresh: bool
+    networkCondition: str = "B1"
+    brokerConnected: bool = True
+    deviceOnline: bool = True
+    network: Dict[str, Any] = field(
+        default_factory=lambda: {
+            "latencyTargetMs": None,
+            "jitterTargetMs": None,
+            "lossTargetPct": None,
+            "isDemonstrative": False,
+            "label": None,
+        }
+    )
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     received_monotonic: float = field(default_factory=time.monotonic)
     riskLabel: str = "Umbrales provisionales pre-piloto"
@@ -65,6 +78,8 @@ class TwinSnapshot:
             raise DomainValidationError(f"Invalid twin source: {self.source}")
         if self.architecture not in SUPPORTED_ARCHITECTURES:
             raise DomainValidationError(f"Unsupported architecture: {self.architecture}")
+        if self.networkCondition not in SUPPORTED_NETWORKS:
+            raise DomainValidationError(f"Unsupported network condition: {self.networkCondition}")
         # Invariant: physicalMitigation MUST be None
         if self.actuation.get("physicalMitigation") is not None:
             raise DomainValidationError("physicalMitigation must remain None until independent physical feedback exists")
@@ -89,6 +104,10 @@ class TwinSnapshot:
             actuation=copy.deepcopy(self.actuation),
             observability=new_obs,
             telemetryFresh=is_fresh,
+            networkCondition=self.networkCondition,
+            brokerConnected=self.brokerConnected,
+            deviceOnline=self.deviceOnline,
+            network=copy.deepcopy(self.network),
             timestamp=self.timestamp,
             received_monotonic=self.received_monotonic,
             riskLabel=self.riskLabel,
@@ -102,12 +121,16 @@ class TwinSnapshot:
             "source": self.source,
             "deviceId": self.deviceId,
             "architecture": self.architecture,
+            "networkCondition": self.networkCondition,
+            "brokerConnected": self.brokerConnected,
+            "deviceOnline": self.deviceOnline,
+            "telemetryFresh": self.telemetryFresh,
             "risk": self.risk,
             "riskLabel": self.riskLabel,
             "sensors": self.sensors,
             "actuation": self.actuation,
+            "network": self.network,
             "observability": self.observability,
-            "telemetryFresh": self.telemetryFresh,
         }
 
 
