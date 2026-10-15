@@ -15,7 +15,7 @@ if %errorlevel% neq 0 (
     echo Asegurese de abrir Docker Desktop para la observacion MQTT en vivo.
 ) else (
     echo [OK] Docker Desktop detectado.
-    echo [*] Verificando contenedores MEP (EMQX, proxy, decision-service)...
+    echo [*] Verificando contenedores MEP: EMQX, proxy, decision-service...
     docker compose -f docker\docker-compose.yml up -d >nul 2>&1
     echo [OK] Stack Docker operativo.
 )
