@@ -7,6 +7,7 @@ import { SensorCard } from './dashboard/SensorCard';
 import { ArchitectureFlow } from './dashboard/ArchitectureFlow';
 import { NetworkStatus } from './dashboard/NetworkStatus';
 import { LiveDataOverlay } from './dashboard/LiveDataOverlay';
+import { DemoControls } from './dashboard/DemoControls';
 
 export const App: React.FC = () => {
   const { snapshot, wsConnected, cameraPreset, applySnapshot, setWsConnected, setCameraPreset } = useTwinStore();
@@ -204,6 +205,8 @@ export const App: React.FC = () => {
           />
 
           <NetworkStatus snapshot={snapshot} />
+
+          <DemoControls snapshot={snapshot} wsClient={wsClient} />
         </aside>
       </div>
     </div>
