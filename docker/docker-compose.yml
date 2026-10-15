@@ -1,0 +1,51 @@
+services:
+  emqx:
+    image: ${EMQX_IMAGE:-emqx/emqx:5.3.2}
+    container_name: mep_emqx
+    ports:
+      - "1884:1883"
+      - "18083:18083"
+    networks:
+      - glp_net
+    healthcheck:
+      test: ["CMD-SHELL", "emqx ctl status | grep -q 'is started'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  network-impairment-proxy:
+    build:
+      context: ..
+      dockerfile: docker/proxy/Dockerfile
+    container_name: mep_net_proxy
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "1883:1883"
+    environment:
+      TARGET_HOST: emqx
+      TARGET_PORT: "1883"
+      LISTEN_PORT: "1883"
+    depends_on:
+      emqx:
+        condition: service_healthy
+    networks:
+      - glp_net
+
+  decision-service:
+    build:
+      context: ..
+      dockerfile: docker/decision/Dockerfile
+    container_name: mep_decision_service
+    environment:
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+    depends_on:
+      emqx:
+        condition: service_healthy
+    networks:
+      - glp_net
+
+networks:
+  glp_net:
+    driver: bridge

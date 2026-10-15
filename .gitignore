@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pio/
+.superpowers/
+.venv/
+venv/
+*.csv
+.env
+firmware/include/mep_config_local.h
