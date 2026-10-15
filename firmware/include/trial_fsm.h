@@ -17,6 +17,12 @@ enum FsmEvent : unsigned char {
 struct TrialFsmConfig {
     unsigned baselineWindowS = 30;  // provisional until pilot
     float washoutK = 2.0f;          // provisional until pilot
+
+    TrialFsmConfig() = default;
+
+    TrialFsmConfig(unsigned windowS, float k)
+        : baselineWindowS(windowS),
+          washoutK(k) {}
 };
 
 class TrialFsm {
