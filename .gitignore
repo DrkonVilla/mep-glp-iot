@@ -8,3 +8,6 @@ venv/
 *.csv
 .env
 firmware/include/mep_config_local.h
+node_modules/
+dist/
+*.local
