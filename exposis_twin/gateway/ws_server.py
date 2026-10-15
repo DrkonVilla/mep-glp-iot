@@ -16,6 +16,8 @@ try:
 except ImportError:
     from websockets.server import serve, WebSocketServer
 
+from websockets.exceptions import ConnectionClosed
+
 from exposis_twin.gateway.twin_state import TwinSnapshot
 
 logger = logging.getLogger(__name__)
@@ -98,7 +100,7 @@ class TwinWebSocketServer:
 
                 if self.on_client_message:
                     await self.on_client_message(websocket, data)
-        except websockets.exceptions.ConnectionClosed:
+        except ConnectionClosed:
             logger.debug("Client connection closed: %s", websocket.remote_address)
         finally:
             self.connected_clients.discard(websocket)
