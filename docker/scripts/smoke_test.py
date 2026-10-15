@@ -39,7 +39,7 @@ def mqtt_roundtrip(host: str, port: int, timeout_s: float = 4.0) -> float:
     finished_ns = 0
 
     def on_connect(client, userdata, flags, reason_code, properties=None):
-        if int(reason_code) == 0:
+        if not reason_code.is_failure:
             client.subscribe(topic, qos=1)
             connected.set()
 

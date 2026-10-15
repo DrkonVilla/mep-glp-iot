@@ -87,7 +87,7 @@ def run_mqtt_probe(
     ack_topic = f"glp/{device_id}/ack"
 
     def on_connect(client, userdata, flags, reason_code, properties=None):
-        if int(reason_code) == 0:
+        if not reason_code.is_failure:
             client.subscribe(ack_topic, qos=1)
             connected.set()
 

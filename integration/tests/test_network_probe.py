@@ -56,3 +56,52 @@ def test_verify_b2_rejects_absent_latency_and_accepts_observed_impairment():
 def test_verify_condition_rejects_zero_delivery():
     configured = {"delay_ms": 200, "jitter_ms": 50, "loss_pct": 10}
     assert verify_condition(configured, ProbeResult(rtt_ms=None, sent=10, received=0, loss_pct=100.0)) is False
+
+
+def test_network_probe_on_connect_accepts_paho_v2_success_reason_code():
+    from unittest.mock import MagicMock, patch
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.reasoncodes import ReasonCode
+    from integration.network_probe import run_mqtt_probe
+
+    mock_client = MagicMock()
+    with patch("paho.mqtt.client.Client", return_value=mock_client):
+        def fake_connect(*args, **kwargs):
+            rc = ReasonCode(PacketTypes.CONNACK, "Success")
+            mock_client.on_connect(mock_client, None, {}, rc, None)
+
+        mock_client.connect.side_effect = fake_connect
+        # Execute probe with count=1, and simulate immediate ACK
+        def fake_publish(topic, payload, qos=1):
+            import json
+            data = json.loads(payload)
+            ack_msg = MagicMock()
+            ack_msg.payload = json.dumps({"event": "ACK", "reason": "PING_RTT", "seq": data["seq"]}).encode("utf-8")
+            mock_client.on_message(mock_client, None, ack_msg)
+
+        mock_client.publish.side_effect = fake_publish
+
+        result = run_mqtt_probe("127.0.0.1", 1883, "esp32-test", count=1, per_probe_timeout_s=0.5)
+        assert result.sent == 1
+        assert result.received == 1
+        assert mock_client.subscribe.called
+
+
+def test_network_probe_on_connect_handles_paho_v2_failure_reason_code():
+    import pytest
+    from unittest.mock import MagicMock, patch
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.reasoncodes import ReasonCode
+    from integration.network_probe import run_mqtt_probe
+
+    mock_client = MagicMock()
+    with patch("paho.mqtt.client.Client", return_value=mock_client):
+        def fake_connect(*args, **kwargs):
+            rc = ReasonCode(PacketTypes.CONNACK, "Server unavailable")
+            mock_client.on_connect(mock_client, None, {}, rc, None)
+
+        mock_client.connect.side_effect = fake_connect
+        with pytest.raises(TimeoutError, match="could not subscribe"):
+            run_mqtt_probe("127.0.0.1", 1883, "esp32-test", count=1, per_probe_timeout_s=0.1)
+        assert not mock_client.subscribe.called
+
