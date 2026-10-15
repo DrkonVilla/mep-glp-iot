@@ -5,6 +5,9 @@ echo ============================================================
 echo   EXPOSIS 2026 - INICIANDO GEMELO DIGITAL GLP-IoT
 echo ============================================================
 
+REM Ensure current working directory is project root
+cd /d "%~dp0.."
+
 REM Check Docker daemon
 docker info >nul 2>&1
 if %errorlevel% neq 0 (
