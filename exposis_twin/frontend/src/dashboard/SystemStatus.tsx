@@ -37,17 +37,18 @@ export const SystemStatus: React.FC<SystemStatusProps> = ({ snapshot, wsConnecte
         ) : (
           <div
             style={{
-              backgroundColor: '#064e3b',
-              color: '#34d399',
-              padding: '6px 12px',
+              background: 'linear-gradient(135deg, #064e3b 0%, #059669 100%)',
+              color: '#ffffff',
+              padding: '6px 14px',
               borderRadius: '6px',
               fontSize: '12px',
               fontWeight: 'bold',
               letterSpacing: '0.05em',
-              border: '1px solid #059669',
+              border: '1.5px solid #34d399',
+              boxShadow: '0 0 12px rgba(52, 211, 153, 0.4)',
             }}
           >
-            LIVE — ESP32-01
+            ● LIVE — ESP32-01 (HARDWARE REAL)
           </div>
         )}
 

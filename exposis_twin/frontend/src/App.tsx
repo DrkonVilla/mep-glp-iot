@@ -70,14 +70,14 @@ export const App: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          {/* Permanent Mode Badge */}
+          {/* Mode Badge */}
           {source === 'SIMULATION' ? (
-            <span
+            <div
               style={{
                 backgroundColor: 'rgba(59, 130, 246, 0.15)',
                 color: '#60a5fa',
-                padding: '4px 10px',
-                borderRadius: '4px',
+                padding: '5px 12px',
+                borderRadius: '6px',
                 fontSize: '11px',
                 fontWeight: 'bold',
                 letterSpacing: '0.04em',
@@ -85,22 +85,35 @@ export const App: React.FC = () => {
               }}
             >
               MODO DEMOSTRACIÓN — DATOS SINTÉTICOS
-            </span>
+            </div>
           ) : (
-            <span
+            <div
               style={{
-                backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                color: '#34d399',
-                padding: '4px 10px',
-                borderRadius: '4px',
-                fontSize: '11px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                background: 'linear-gradient(135deg, rgba(6, 78, 59, 0.95) 0%, rgba(5, 150, 105, 0.95) 100%)',
+                color: '#ffffff',
+                padding: '5px 14px',
+                borderRadius: '6px',
+                fontSize: '12px',
                 fontWeight: 'bold',
-                letterSpacing: '0.04em',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                letterSpacing: '0.05em',
+                border: '1.5px solid #34d399',
+                boxShadow: '0 0 14px rgba(52, 211, 153, 0.5)',
               }}
             >
-              LIVE — ESP32-01
-            </span>
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#34d399',
+                  boxShadow: '0 0 8px #34d399',
+                }}
+              />
+              ● LIVE — ESP32-01 (HARDWARE REAL)
+            </div>
           )}
 
           {/* Gateway Status Pill */}

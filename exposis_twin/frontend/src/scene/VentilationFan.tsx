@@ -22,13 +22,13 @@ export const VentilationFan: React.FC<VentilationFanProps> = ({ position, isActi
       {/* Outer Duct / Cylindrical Hood */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.55, 0.55, 0.35, 24, 1, true]} />
-        <meshStandardMaterial color="#475569" metalness={0.7} roughness={0.3} side={THREE.DoubleSide} />
+        <meshStandardMaterial color="#64748b" metalness={0.7} roughness={0.25} side={THREE.DoubleSide} />
       </mesh>
 
       {/* Center Motor Hub */}
       <mesh position={[0, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.15, 0.15, 0.2, 16]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.4} />
+        <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.35} />
       </mesh>
 
       {/* Rotating Fan Blades */}
@@ -36,7 +36,7 @@ export const VentilationFan: React.FC<VentilationFanProps> = ({ position, isActi
         {[0, 1, 2, 3].map((idx) => (
           <mesh key={idx} rotation={[0, 0, (idx * Math.PI) / 2]}>
             <boxGeometry args={[0.1, 0.45, 0.02]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.15} />
           </mesh>
         ))}
       </group>

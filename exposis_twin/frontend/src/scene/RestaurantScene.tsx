@@ -87,16 +87,17 @@ export const RestaurantScene: React.FC<RestaurantSceneProps> = ({ snapshot, came
             maxDistance={20}
           />
 
-          {/* Lighting */}
-          <ambientLight intensity={0.65} />
+          {/* Lighting: Enhanced brightness and contrast for fair exhibition */}
+          <ambientLight intensity={0.85} />
           <directionalLight
-            position={[5, 10, 5]}
-            intensity={1.2}
+            position={[6, 12, 6]}
+            intensity={1.5}
             castShadow
             shadow-mapSize-width={1024}
             shadow-mapSize-height={1024}
           />
-          <pointLight position={[0, 4, 0]} intensity={0.5} />
+          <directionalLight position={[-6, 7, 4]} intensity={0.7} color="#93c5fd" />
+          <pointLight position={[0, 4.5, 0]} intensity={0.6} />
 
           {/* Floor Grid & Floor Surface */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>

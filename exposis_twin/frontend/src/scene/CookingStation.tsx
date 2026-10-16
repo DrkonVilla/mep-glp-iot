@@ -14,13 +14,13 @@ export const CookingStation: React.FC<CookingStationProps> = ({ id: _id, label, 
       {/* Counter Base */}
       <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.6, 0.9, 1.2]} />
-        <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.6} />
+        <meshStandardMaterial color="#475569" roughness={0.35} metalness={0.5} />
       </mesh>
 
       {/* Stainless Steel Cooktop Surface */}
       <mesh position={[0, 0.92, 0]} receiveShadow>
         <boxGeometry args={[1.7, 0.04, 1.3]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.2} metalness={0.8} />
+        <meshStandardMaterial color="#cbd5e1" roughness={0.15} metalness={0.85} />
       </mesh>
 
       {/* Dual Burners */}

@@ -45,6 +45,46 @@ export const DemoControls: React.FC<DemoControlsProps> = ({ snapshot, wsClient }
         </button>
       </div>
 
+      {/* Selector de Modo: Simulación vs Hardware Real */}
+      <div>
+        <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+          Fuente de Telemetría
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+          <button
+            onClick={() => wsClient.sendControl('setMode', 'SIMULATION')}
+            style={{
+              backgroundColor: !isLive ? '#2563eb' : '#1f2937',
+              color: !isLive ? '#ffffff' : '#94a3b8',
+              border: !isLive ? '1px solid #3b82f6' : '1px solid #374151',
+              borderRadius: '4px',
+              padding: '6px 4px',
+              fontSize: '10px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+            }}
+          >
+            SIMULACIÓN (Feria)
+          </button>
+          <button
+            onClick={() => wsClient.sendControl('setMode', 'LIVE')}
+            style={{
+              backgroundColor: isLive ? '#059669' : '#1f2937',
+              color: isLive ? '#ffffff' : '#94a3b8',
+              border: isLive ? '1px solid #10b981' : '1px solid #374151',
+              borderRadius: '4px',
+              padding: '6px 4px',
+              fontSize: '10px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              boxShadow: isLive ? '0 0 8px rgba(16, 185, 129, 0.4)' : 'none',
+            }}
+          >
+            ● LIVE — ESP32-01
+          </button>
+        </div>
+      </div>
+
       {isLive && (
         <div
           style={{
