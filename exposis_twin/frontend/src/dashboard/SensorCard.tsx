@@ -65,7 +65,7 @@ export const SensorCard: React.FC<SensorCardProps> = ({ sensorKey: _sensorKey, t
         <div style={{ backgroundColor: '#1e293b', padding: '8px', borderRadius: '6px', textAlign: 'center' }}>
           <div style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase' }}>Delta Δ</div>
           <div style={{ fontSize: '18px', fontWeight: 'bold', color: deltaColor, marginTop: '2px' }}>
-            +{delta.toFixed(0)}
+            {delta >= 0 ? `+${delta.toFixed(0)}` : delta.toFixed(0)}
           </div>
         </div>
       </div>
