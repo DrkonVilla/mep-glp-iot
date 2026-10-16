@@ -15,8 +15,9 @@ export const SensorNode: React.FC<SensorNodeProps> = ({ position, risk }) => {
 
   useFrame(({ clock }) => {
     if (!ledRef.current) return;
-    const t = clock.getElapsedTime();
     const material = ledRef.current.material as THREE.MeshStandardMaterial;
+    if (!material || Array.isArray(material) || typeof material.emissiveIntensity === 'undefined') return;
+    const t = clock.getElapsedTime();
 
     if (risk === 'ALERT') {
       // Fast flashing red
@@ -59,7 +60,7 @@ export const SensorNode: React.FC<SensorNodeProps> = ({ position, risk }) => {
       </mesh>
 
       {/* Floating Node Info Label */}
-      <Html position={[0, 0.45, 0]} center distanceFactor={10} zIndexRange={[100, 0]}>
+      <Html position={[0, 0.45, 0]} center distanceFactor={10} pointerEvents="none" zIndexRange={[100, 0]}>
         <div
           style={{
             backgroundColor: 'rgba(15, 23, 42, 0.9)',

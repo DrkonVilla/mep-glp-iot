@@ -44,23 +44,28 @@ export function getCameraPresetConfig(preset: CameraPreset): CameraConfig {
 
 const CameraController: React.FC<{ preset: CameraPreset }> = ({ preset }) => {
   const { camera } = useThree();
-  const config = getCameraPresetConfig(preset);
-  const targetVec = useRef(new THREE.Vector3(...config.target));
-  const isTransitioning = useRef(true);
+  const targetVec = useRef(new THREE.Vector3());
+  const destVec = useRef(new THREE.Vector3());
+  const isTransitioning = useRef(false);
+  const prevPreset = useRef<CameraPreset | null>(null);
 
   useEffect(() => {
-    targetVec.current.set(...config.target);
-    isTransitioning.current = true;
-  }, [config]);
+    if (prevPreset.current !== preset) {
+      prevPreset.current = preset;
+      const config = getCameraPresetConfig(preset);
+      targetVec.current.set(...config.target);
+      destVec.current.set(...config.position);
+      isTransitioning.current = true;
+    }
+  }, [preset]);
 
   useFrame((_, delta) => {
     if (!isTransitioning.current) return;
-    const dest = new THREE.Vector3(...config.position);
-    camera.position.lerp(dest, delta * 3.5);
+    camera.position.lerp(destVec.current, delta * 3.5);
     camera.lookAt(targetVec.current);
 
-    if (camera.position.distanceTo(dest) < 0.05) {
-      camera.position.copy(dest);
+    if (camera.position.distanceTo(destVec.current) < 0.05) {
+      camera.position.copy(destVec.current);
       camera.lookAt(targetVec.current);
       isTransitioning.current = false;
     }
@@ -88,6 +93,7 @@ export const RestaurantScene: React.FC<RestaurantSceneProps> = ({ snapshot, came
         >
           <CameraController preset={cameraPreset} />
           <OrbitControls
+            makeDefault
             enablePan={true}
             enableZoom={true}
             enableRotate={true}

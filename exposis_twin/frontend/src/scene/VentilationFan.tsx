@@ -42,7 +42,7 @@ export const VentilationFan: React.FC<VentilationFanProps> = ({ position, isActi
       </group>
 
       {/* Status Label */}
-      <Html position={[0, 0.65, 0]} center distanceFactor={10} zIndexRange={[100, 0]}>
+      <Html position={[0, 0.65, 0]} center distanceFactor={10} pointerEvents="none" zIndexRange={[100, 0]}>
         <div
           style={{
             backgroundColor: isActive ? 'rgba(59, 130, 246, 0.9)' : 'rgba(30, 41, 59, 0.85)',

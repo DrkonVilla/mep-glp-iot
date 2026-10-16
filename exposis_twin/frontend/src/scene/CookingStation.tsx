@@ -42,7 +42,7 @@ export const CookingStation: React.FC<CookingStationProps> = ({ id: _id, label, 
       )}
 
       {/* 3D Floating Station Label */}
-      <Html position={[0, 1.3, 0]} center distanceFactor={10} zIndexRange={[100, 0]}>
+      <Html position={[0, 1.3, 0]} center distanceFactor={10} pointerEvents="none" zIndexRange={[100, 0]}>
         <div
           style={{
             backgroundColor: isEventSource ? 'rgba(239, 68, 68, 0.85)' : 'rgba(30, 41, 59, 0.85)',

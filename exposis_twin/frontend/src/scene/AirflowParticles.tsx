@@ -10,28 +10,38 @@ interface AirflowParticlesProps {
   fanActive: boolean;
 }
 
+const MAX_PARTICLES = 120;
+ 
 export const AirflowParticles: React.FC<AirflowParticlesProps> = ({ origin, target, risk, fanActive }) => {
   const pointsRef = useRef<THREE.Points>(null);
-  const count = risk === 'ALERT' ? 120 : risk === 'WARNING' ? 60 : 0;
 
   const positions = useMemo(() => {
-    const pos = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
+    const pos = new Float32Array(MAX_PARTICLES * 3);
+    for (let i = 0; i < MAX_PARTICLES; i++) {
       pos[i * 3] = origin[0] + (Math.random() - 0.5) * 0.6;
       pos[i * 3 + 1] = origin[1] + Math.random() * 0.4;
       pos[i * 3 + 2] = origin[2] + (Math.random() - 0.5) * 0.6;
     }
     return pos;
-  }, [count, origin]);
+  }, [origin]);
 
   useFrame((_, delta) => {
-    if (!pointsRef.current || count === 0) return;
-    const posAttr = pointsRef.current.geometry.attributes.position as THREE.BufferAttribute;
+    if (!pointsRef.current) return;
+    const geom = pointsRef.current.geometry;
+    if (!geom || !geom.attributes || !geom.attributes.position) return;
+    const posAttr = geom.attributes.position as THREE.BufferAttribute;
+    if (!posAttr || !posAttr.array) return;
     const array = posAttr.array as Float32Array;
+    if (array.length < MAX_PARTICLES * 3) return;
+
+    const activeCount = risk === 'ALERT' ? 120 : risk === 'WARNING' ? 60 : 0;
+    geom.setDrawRange(0, activeCount);
+
+    if (activeCount === 0) return;
 
     const speed = fanActive ? 2.5 : 0.8;
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < activeCount; i++) {
       const idx = i * 3;
       // Drift upwards towards fan if active, otherwise gently rise
       if (fanActive) {
@@ -59,16 +69,16 @@ export const AirflowParticles: React.FC<AirflowParticlesProps> = ({ origin, targ
     posAttr.needsUpdate = true;
   });
 
-  if (count === 0) return null;
-
+  const isVisible = risk !== 'NORMAL';
   const color = risk === 'ALERT' ? '#f87171' : '#fbbf24';
+  const opacity = risk === 'ALERT' ? 0.8 : 0.55;
 
   return (
-    <points ref={pointsRef}>
-      <bufferGeometry key={count}>
+    <points ref={pointsRef} visible={isVisible}>
+      <bufferGeometry>
         <bufferAttribute
           attach="attributes-position"
-          count={count}
+          count={MAX_PARTICLES}
           array={positions}
           itemSize={3}
         />
@@ -77,7 +87,7 @@ export const AirflowParticles: React.FC<AirflowParticlesProps> = ({ origin, targ
         size={0.075}
         color={color}
         transparent
-        opacity={0.75}
+        opacity={opacity}
         depthWrite={false}
       />
     </points>
