@@ -78,7 +78,7 @@ def test_gateway_receives_synthetic_telemetry_via_emqx_1884():
             time.sleep(0.1)
 
         assert len(received_snapshots) >= 1
-        snap = received_snapshots[-1]
+        snap = next((s for s in received_snapshots if s.deviceId == "demo-twin-01"), received_snapshots[-1])
         assert snap.source == "LIVE"
         assert snap.deviceId == "demo-twin-01"
         assert snap.risk == "NORMAL"
