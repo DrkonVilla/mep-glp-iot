@@ -46,15 +46,24 @@ const CameraController: React.FC<{ preset: CameraPreset }> = ({ preset }) => {
   const { camera } = useThree();
   const config = getCameraPresetConfig(preset);
   const targetVec = useRef(new THREE.Vector3(...config.target));
+  const isTransitioning = useRef(true);
 
   useEffect(() => {
     targetVec.current.set(...config.target);
+    isTransitioning.current = true;
   }, [config]);
 
   useFrame((_, delta) => {
+    if (!isTransitioning.current) return;
     const dest = new THREE.Vector3(...config.position);
     camera.position.lerp(dest, delta * 3.5);
     camera.lookAt(targetVec.current);
+
+    if (camera.position.distanceTo(dest) < 0.05) {
+      camera.position.copy(dest);
+      camera.lookAt(targetVec.current);
+      isTransitioning.current = false;
+    }
   });
 
   return null;

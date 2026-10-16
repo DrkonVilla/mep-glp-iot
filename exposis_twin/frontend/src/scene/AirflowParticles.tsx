@@ -39,14 +39,20 @@ export const AirflowParticles: React.FC<AirflowParticlesProps> = ({ origin, targ
         array[idx + 1] += (target[1] - array[idx + 1]) * delta * speed;
         array[idx + 2] += (target[2] - array[idx + 2]) * delta * speed;
       } else {
-        array[idx + 1] += delta * 0.3;
-        array[idx] += Math.sin(array[idx + 1] * 4) * delta * 0.1;
+        array[idx + 1] += delta * 0.4;
+        array[idx] += Math.sin(array[idx + 1] * 3 + i) * delta * 0.08;
       }
 
-      // Reset when reaching target or exceeding ceiling
-      if (array[idx + 1] > target[1] || Math.abs(array[idx] - target[0]) < 0.1) {
+      // Reset when reaching extractor fan duct or exceeding ceiling
+      const distToFan = Math.hypot(
+        array[idx] - target[0],
+        array[idx + 1] - target[1],
+        array[idx + 2] - target[2]
+      );
+
+      if ((fanActive && distToFan < 0.35) || array[idx + 1] > target[1] + 0.3) {
         array[idx] = origin[0] + (Math.random() - 0.5) * 0.5;
-        array[idx + 1] = origin[1];
+        array[idx + 1] = origin[1] + Math.random() * 0.1;
         array[idx + 2] = origin[2] + (Math.random() - 0.5) * 0.5;
       }
     }
@@ -59,7 +65,7 @@ export const AirflowParticles: React.FC<AirflowParticlesProps> = ({ origin, targ
 
   return (
     <points ref={pointsRef}>
-      <bufferGeometry>
+      <bufferGeometry key={count}>
         <bufferAttribute
           attach="attributes-position"
           count={count}
@@ -68,10 +74,10 @@ export const AirflowParticles: React.FC<AirflowParticlesProps> = ({ origin, targ
         />
       </bufferGeometry>
       <pointsMaterial
-        size={0.06}
+        size={0.075}
         color={color}
         transparent
-        opacity={0.6}
+        opacity={0.75}
         depthWrite={false}
       />
     </points>
