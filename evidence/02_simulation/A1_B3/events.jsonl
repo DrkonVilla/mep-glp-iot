@@ -1,0 +1,6 @@
+{"timestamp": "2026-10-20T00:03:19.093895Z", "trial_id": "P01_A1_B3_R01", "architecture": "A1_CENTRALIZED", "network_condition": "B3", "event": "NETWORK_CONFIG_START", "condition": "B3"}
+{"timestamp": "2026-10-20T00:03:19.553799Z", "trial_id": "P01_A1_B3_R01", "architecture": "A1_CENTRALIZED", "network_condition": "B3", "event": "NETWORK_CONFIG_DONE", "condition": "B3", "docker_proxy_state": "paused"}
+{"timestamp": "2026-10-20T00:03:19.553799Z", "trial_id": "P01_A1_B3_R01", "architecture": "A1_CENTRALIZED", "network_condition": "B3", "event": "STIMULUS_INJECTED", "t_stimulus_us": 1500000, "method": "CONTROLLED_STIMULUS_MODEL"}
+{"timestamp": "2026-10-20T00:03:19.553799Z", "trial_id": "P01_A1_B3_R01", "architecture": "A1_CENTRALIZED", "network_condition": "B3", "event": "THRESHOLD_REACHED", "t_threshold_us": 1552000, "delta_mq2": 565.0, "delta_mq5": 510.0, "risk_level": "ALERT"}
+{"timestamp": "2026-10-20T00:03:19.553799Z", "trial_id": "P01_A1_B3_R01", "architecture": "A1_CENTRALIZED", "network_condition": "B3", "event": "A1_TELEMETRY_DISPATCHED", "topic": "glp/esp32-01/telemetry"}
+{"timestamp": "2026-10-20T00:03:19.553799Z", "trial_id": "P01_A1_B3_R01", "architecture": "A1_CENTRALIZED", "network_condition": "B3", "event": "A1_CENTRAL_TIMEOUT", "reason": "PROXY_PAUSED_ROUTE_INTERRUPTED", "timeout_ms": 1000.0, "continuity": 0, "logical_mitigation": 0}

@@ -4,6 +4,7 @@ services:
     container_name: mep_emqx
     ports:
       - "1884:1883"
+      - "8083:8083"
       - "18083:18083"
     networks:
       - glp_net

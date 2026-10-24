@@ -1,0 +1,20 @@
+% Table III: Metrics and Key Performance Indicators
+\begin{table}[htbp]
+\caption{System Performance and Reliability Indicators}
+\label{tab:indicators}
+\centering
+\begin{tabular}{llll}
+\hline
+\textbf{ID} & \textbf{Indicator Name} & \textbf{Mathematical Definition} & \textbf{Domain / Units} \\ \hline
+$I_1$ & Decision Latency & $I_1 = (t_{\text{decision}} - t_{\text{threshold}}) / 1000$ & Milliseconds (ms) \\
+$I_2$ & Total Response Time & $I_2 = (t_{\text{mitigation}} - t_{\text{stimulus}}) / 1000$ & Milliseconds (ms) \\
+$I_3$ & Operational Continuity & $I_3 \in \{0, 1\}$ (1 if critical loop executes) & Binary flag \\
+$I_4^{\text{log}}$ & Logical Mitigation & $I_4 \in \{0, 1\}$ (GPIO26 switched HIGH $\le T_{\max}$) & Binary flag \\
+$I_4^{\text{phy}}$ & Physical Mitigation & Measured by independent airflow/current sensor & Categorical (NA*) \\
+$I_5$ & False Alarm Rate & Spurious alerts observed during baseline session & Rate / Count \\
+$I_6$ & Fault Tolerance & Rejection of corrupted frames / sensor zero & Binary / Class \\
+$I_7$ & Command Safety & Rejection of unsafe OFF command during ALERT & Binary flag \\
+$I_8$ & Network Recovery & $I_8 = (t_{\text{telemetry\_restored}} - t_{\text{broker\_up}}) / 10^6$ & Milliseconds (ms) \\ \hline
+\multicolumn{4}{l}{*Strict rule: Physical mitigation remains NA until verified by auxiliary physical sensor.}
+\end{tabular}
+\end{table}

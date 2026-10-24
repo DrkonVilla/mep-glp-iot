@@ -51,7 +51,14 @@ class NetworkController:
         self._run(["docker", "pause", self.container])
 
     def restore_proxy(self) -> None:
-        self._run(["docker", "unpause", self.container])
+        cmd = ["docker", "unpause", self.container]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+        except subprocess.CalledProcessError:
+            # Container not paused is an acceptable idempotent state.
+            pass
+        except FileNotFoundError as exc:
+            raise RuntimeError(f"Docker command failed: {' '.join(cmd)}") from exc
 
     def inspect_qdisc(self) -> str:
         iface = self._interface()

@@ -1,0 +1,19 @@
+% Table I: Hardware and Sensor Platform Specifications
+\begin{table}[htbp]
+\caption{Hardware and Sensor Platform Specifications}
+\label{tab:hardware_specs}
+\centering
+\begin{tabular}{lll}
+\hline
+\textbf{Component} & \textbf{Model / Value} & \textbf{Function / Parameter} \\ \hline
+Microcontroller & ESP32-WROOM-32 (Xtensa LX6) & Edge computing, FreeRTOS, ADC capture \\
+Gas Sensor 1 & MQ-2 (SnO$_2$ surface) & Propane/Butane/LPG detection (0--4095 ADC) \\
+Gas Sensor 2 & MQ-5 (SnO$_2$ surface) & LPG/Natural gas detection (0--4095 ADC) \\
+Signal Conditioning & Resistive voltage divider & 5V sensor analog out $\to$ 3.3V ADC pin \\
+Actuation Pin & GPIO26 (Digital Output) & Logical mitigation trigger (active HIGH) \\
+Monotonic Timer & ESP Timer (\texttt{esp\_timer\_get\_time}) & 1 $\mu$s resolution hardware monotonic clock \\
+Host Platform & Docker Desktop (Linux kernel) & Virtualized MQTT broker, proxy, decision \\
+MQTT Broker & EMQX 5.3.2 & MQTT v3.1.1/v5.0 cluster runtime \\
+Network Impairment & Linux \texttt{iproute2} (\texttt{tc netem}) & Configurable delay, jitter, and packet loss \\ \hline
+\end{tabular}
+\end{table}

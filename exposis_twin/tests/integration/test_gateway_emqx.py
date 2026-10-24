@@ -58,6 +58,7 @@ def test_gateway_receives_synthetic_telemetry_via_emqx_1884():
                 break
             time.sleep(0.1)
         assert adapter.broker_connected is True
+        time.sleep(0.5)
 
         payload = {
             "seq": 101,

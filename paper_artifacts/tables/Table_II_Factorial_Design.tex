@@ -1,0 +1,16 @@
+% Table II: Experimental 2x3 Factorial Design
+\begin{table}[htbp]
+\caption{Experimental $2 \times 3$ Factorial Treatment Structure}
+\label{tab:factorial_design}
+\centering
+\begin{tabular}{lll}
+\hline
+\textbf{Factor} & \textbf{Level} & \textbf{Operational Description} \\ \hline
+\textbf{Architecture (A)} & $A_1$: Centralized & Remote MQTT telemetry $\to$ Central Decision $\to$ Command \\
+ & $A_2$: Edge-Autonomous & Decentralized local rule execution on FreeRTOS task \\ \hline
+\textbf{Network (B)} & $B_1$: Ideal Channel & Direct proxy link without artificial impairment \\
+ & $B_2$: Degraded Channel & Netem emulation: delay 200 ms, jitter 50 ms, loss 10\%* \\
+ & $B_3$: Interrupted Path & Controlled pause of communication proxy (\texttt{docker pause}) \\ \hline
+\multicolumn{3}{l}{*Note: B2 parameters are demonstrative and frozen scientifically after pre-pilot.}
+\end{tabular}
+\end{table}

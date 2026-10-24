@@ -1,0 +1,7 @@
+{"timestamp": "2026-10-20T00:03:24.045124Z", "trial_id": "P01_A2_B2_R01", "architecture": "A2_EDGE", "network_condition": "B2", "event": "NETWORK_CONFIG_START", "condition": "B2"}
+{"timestamp": "2026-10-20T00:03:25.282663Z", "trial_id": "P01_A2_B2_R01", "architecture": "A2_EDGE", "network_condition": "B2", "event": "NETWORK_CONFIG_DONE", "condition": "B2", "docker_proxy_state": "active"}
+{"timestamp": "2026-10-20T00:03:25.282663Z", "trial_id": "P01_A2_B2_R01", "architecture": "A2_EDGE", "network_condition": "B2", "event": "STIMULUS_INJECTED", "t_stimulus_us": 1500000, "method": "CONTROLLED_STIMULUS_MODEL"}
+{"timestamp": "2026-10-20T00:03:25.282663Z", "trial_id": "P01_A2_B2_R01", "architecture": "A2_EDGE", "network_condition": "B2", "event": "THRESHOLD_REACHED", "t_threshold_us": 1552000, "delta_mq2": 565.0, "delta_mq5": 510.0, "risk_level": "ALERT"}
+{"timestamp": "2026-10-20T00:03:25.282663Z", "trial_id": "P01_A2_B2_R01", "architecture": "A2_EDGE", "network_condition": "B2", "event": "EDGE_DECISION_MADE", "t_decision_us": 1552850, "decision": "ALERT", "rule_evaluated": "LOCAL_EDGE_INDEPENDENT"}
+{"timestamp": "2026-10-20T00:03:25.282663Z", "trial_id": "P01_A2_B2_R01", "architecture": "A2_EDGE", "network_condition": "B2", "event": "MITIGATION_TRIGGERED", "t_actuation_gpio_us": 1554050, "pin": "GPIO26", "logical_state": "HIGH"}
+{"timestamp": "2026-10-20T00:03:25.282663Z", "trial_id": "P01_A2_B2_R01", "architecture": "A2_EDGE", "network_condition": "B2", "event": "MQTT_TELEMETRY_TX", "topic": "glp/esp32-01/telemetry", "status": "DELIVERED"}

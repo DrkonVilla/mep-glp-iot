@@ -6,8 +6,12 @@ __pycache__/
 .venv/
 venv/
 *.csv
+!evidence/**/*.csv
+*.exe
+/tools/
 .env
 firmware/include/mep_config_local.h
 node_modules/
 dist/
 *.local
+
