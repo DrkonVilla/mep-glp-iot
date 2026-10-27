@@ -14,4 +14,7 @@ firmware/include/mep_config_local.h
 node_modules/
 dist/
 *.local
-
+# Presentation local convenience links in evidence root
+evidence/A1_*/
+evidence/A2_*/
+evidence/simulation_summary.csv
