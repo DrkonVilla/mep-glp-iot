@@ -39,7 +39,7 @@ if %errorlevel% neq 0 (
             pause
             exit /b 1
         )
-        echo     - Esperando Docker... (!DOCKER_WAIT! s)
+        echo     - Esperando Docker... [!DOCKER_WAIT! s]
         goto WAIT_DOCKER_LOOP
     )
 )
@@ -57,25 +57,28 @@ if %errorlevel% neq 0 (
 echo [OK] Contenedores desplegados correctamente.
 echo.
 
-REM 4. Esperar a que EMQX responda
+REM 4. Esperar a que EMQX responda (usando curl nativo sin ventanas emergentes)
 echo [*] [Paso 3/7] Verificando salud del Broker MQTT EMQX (puerto 18083 / 1884)...
 set /a EMQX_WAIT=0
 :WAIT_EMQX_LOOP
+curl -s -f -o nul http://localhost:18083/ >nul 2>&1
+if %errorlevel% equ 0 (
+    echo [OK] Dashboard EMQX operativo en HTTP 200.
+    goto CHECK_PORTS
+)
+
 timeout /t 2 /nobreak >nul
 set /a EMQX_WAIT+=2
-powershell -Command "try { $r = Invoke-WebRequest -Uri 'http://localhost:18083' -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
-if %errorlevel% neq 0 (
-    if !EMQX_WAIT! geq 45 (
-        echo [AVISO] EMQX tardo en responder HTTP, continuando con verificacion de puertos...
-        goto CHECK_PORTS
-    )
-    echo     - Esperando inicializacion de EMQX... (!EMQX_WAIT! s)
-    goto WAIT_EMQX_LOOP
+if !EMQX_WAIT! geq 30 (
+    echo [AVISO] EMQX tardo en responder HTTP, continuando con verificacion de puertos...
+    goto CHECK_PORTS
 )
-echo [OK] Dashboard EMQX operativo en HTTP 200.
-echo.
+echo     - Esperando inicializacion de EMQX... [!EMQX_WAIT! s]
+goto WAIT_EMQX_LOOP
 
 :CHECK_PORTS
+echo.
+
 REM 5. Comprobar conectividad MQTT via Smoke Test
 echo [*] [Paso 4/7] Verificando puertos y rutas de red MQTT...
 echo     - Puerto 1883 : Ruta proxy ESP32 a traves de mep_net_proxy (afectable por B2/B3)
@@ -102,7 +105,7 @@ echo [*] [Paso 6/7] URLs y Puntos de Acceso para la Presentacion:
 echo ======================================================================
 echo   DASHBOARD EMQX:        http://localhost:18083
 echo   Usuario Web:           admin
-echo   Contrasena configurada: (Utilice las credenciales locales de su instalacion)
+echo   Contrasena:            (Utilice las credenciales configuradas localmente)
 echo   Vistas recomendadas:   Overview / Clients / Subscriptions
 echo ======================================================================
 echo.

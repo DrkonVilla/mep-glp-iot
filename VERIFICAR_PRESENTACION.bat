@@ -48,9 +48,16 @@ if %errorlevel% equ 0 (
     set /a ERRORS+=1
 )
 
-REM 3. Verificar Puertos de Red
+REM 3. Definir ejecutable de Python
+if exist ".\.venv\Scripts\python.exe" (
+    set PYTHON_EXE=.\.venv\Scripts\python.exe
+) else (
+    set PYTHON_EXE=python
+)
+
+REM 4. Verificar Puertos de Red (usando sockets de Python y curl nativo - 100%% silencioso)
 echo [3/10] Verificando Puertos MQTT y Dashboard [1883, 1884, 18083]...
-powershell -Command "try { $t1 = Test-NetConnection -ComputerName 127.0.0.1 -Port 1883 -WarningAction SilentlyContinue; if ($t1.TcpTestSucceeded) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
+!PYTHON_EXE! -c "import socket; s = socket.create_connection(('127.0.0.1', 1883), timeout=2); s.close()" >nul 2>&1
 if %errorlevel% equ 0 (
     echo   [OK] Puerto 1883 - Ruta proxy ESP32 - abierto.
 ) else (
@@ -58,7 +65,7 @@ if %errorlevel% equ 0 (
     set /a ERRORS+=1
 )
 
-powershell -Command "try { $t2 = Test-NetConnection -ComputerName 127.0.0.1 -Port 1884 -WarningAction SilentlyContinue; if ($t2.TcpTestSucceeded) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
+!PYTHON_EXE! -c "import socket; s = socket.create_connection(('127.0.0.1', 1884), timeout=2); s.close()" >nul 2>&1
 if %errorlevel% equ 0 (
     echo   [OK] Puerto 1884 - Ruta directa EMQX - abierto.
 ) else (
@@ -66,7 +73,7 @@ if %errorlevel% equ 0 (
     set /a ERRORS+=1
 )
 
-powershell -Command "try { $t3 = Invoke-WebRequest -Uri 'http://localhost:18083' -UseBasicParsing -TimeoutSec 2; if ($t3.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
+curl -s -f -o nul http://localhost:18083/ >nul 2>&1
 if %errorlevel% equ 0 (
     echo   [OK] Puerto 18083 - Dashboard EMQX - responde HTTP 200.
 ) else (
@@ -74,13 +81,11 @@ if %errorlevel% equ 0 (
     set /a ERRORS+=1
 )
 
-REM 4. Verificar Python y Entorno Virtual
+REM 5. Informar Interprete Python
 echo [4/10] Verificando interprete Python y entorno virtual...
 if exist ".\.venv\Scripts\python.exe" (
-    set PYTHON_EXE=.\.venv\Scripts\python.exe
     for /f "tokens=*" %%v in ('!PYTHON_EXE! -V') do echo   [OK] Entorno virtual .venv detectado: %%v
 ) else (
-    set PYTHON_EXE=python
     where python >nul 2>&1
     if %errorlevel% equ 0 (
         for /f "tokens=*" %%v in ('python -V') do echo   [AVISO] Usando Python global: %%v
@@ -91,7 +96,7 @@ if exist ".\.venv\Scripts\python.exe" (
     )
 )
 
-REM 5. Verificar Dependencias Python
+REM 6. Verificar Dependencias Python
 echo [5/10] Verificando dependencias clave [paho-mqtt, matplotlib, numpy, pandas, pytest]...
 !PYTHON_EXE! -c "import paho.mqtt, matplotlib, numpy, pandas, pytest; print('OK')" >nul 2>&1
 if %errorlevel% equ 0 (
@@ -101,7 +106,7 @@ if %errorlevel% equ 0 (
     set /a ERRORS+=1
 )
 
-REM 6. Verificar Script de Matriz de Simulacion
+REM 7. Verificar Script de Matriz de Simulacion
 echo [6/10] Verificando script de simulacion [scripts/run_simulation_matrix.py]...
 if exist "scripts\run_simulation_matrix.py" (
     echo   [OK] scripts\run_simulation_matrix.py disponible.
@@ -110,7 +115,7 @@ if exist "scripts\run_simulation_matrix.py" (
     set /a ERRORS+=1
 )
 
-REM 7. Verificar Directorios y Archivos de Evidencias
+REM 8. Verificar Directorios y Archivos de Evidencias
 echo [7/10] Verificando estructura de evidencias [evidence/02_simulation]...
 set MISSING_EVIDENCE=0
 for %%c in (A1_B1 A1_B2 A1_B3 A2_B1 A2_B2 A2_B3) do (
@@ -127,7 +132,7 @@ if !MISSING_EVIDENCE! equ 0 (
     set /a WARNINGS+=1
 )
 
-REM 8. Verificar Resumen Cuantitativo
+REM 9. Verificar Resumen Cuantitativo
 echo [8/10] Verificando resumen de resultados [simulation_summary.csv]...
 if exist "evidence\02_simulation\simulation_summary.csv" (
     echo   [OK] evidence\02_simulation\simulation_summary.csv presente.
@@ -136,7 +141,7 @@ if exist "evidence\02_simulation\simulation_summary.csv" (
     set /a WARNINGS+=1
 )
 
-REM 9. Verificar Artefactos del Paper
+REM 10. Verificar Artefactos del Paper
 echo [9/10] Verificando figuras y tablas del paper [paper_artifacts]...
 set MISSING_ARTIFACTS=0
 if not exist "paper_artifacts\figures\Figure_1_System_Architecture.png" set /a MISSING_ARTIFACTS+=1
@@ -152,7 +157,7 @@ if !MISSING_ARTIFACTS! equ 0 (
     set /a WARNINGS+=1
 )
 
-REM 10. Verificar Gemelo Digital
+REM 11. Verificar Gemelo Digital
 echo [10/10] Verificando componentes del Gemelo Digital [exposis_twin]...
 if exist "exposis_twin\START_EXPOSIS.bat" (
     if exist "exposis_twin\frontend\node_modules" (
