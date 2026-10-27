@@ -36,8 +36,8 @@ constexpr uint16_t MQTT_PORT = 1883;  // physical node always enters through imp
 constexpr BaseType_t SENSOR_CORE = 1;
 constexpr BaseType_t COMM_CORE = 0;
 constexpr uint32_t SENSOR_PERIOD_MS = 100;
-constexpr uint32_t PROVISIONAL_WARMUP_MS = 60000;
-constexpr size_t BASELINE_SAMPLES = 100;
+constexpr uint32_t PROVISIONAL_WARMUP_MS = 5000;
+constexpr size_t BASELINE_SAMPLES = 50;
 constexpr float PROVISIONAL_WASHOUT_K = 2.0f;
 
 struct TelemetryFrame {
@@ -204,6 +204,23 @@ static void enqueueTelemetry(int raw2, int raw5, float d2, float d5) {
     frame.deltaMq2 = d2;
     frame.deltaMq5 = d5;
     xQueueSend(telemetryQueue, &frame, 0);  // never block the critical loop
+
+    // Direct USB serial stream for local observation and Python USB bridge
+    JsonDocument doc;
+    doc["event"] = "TELEMETRY";
+    doc["device_id"] = MEP_DEVICE_ID;
+    doc["seq"] = frame.seq;
+    doc["trial_id"] = frame.trialId;
+    doc["arch_mode"] = frame.mode == MODE_A1_CENTRALIZED ? "A1_CENTRALIZED" : "A2_EDGE";
+    doc["raw_mq2"] = frame.rawMq2;
+    doc["raw_mq5"] = frame.rawMq5;
+    doc["baseline_mq2"] = frame.baselineMq2;
+    doc["baseline_mq5"] = frame.baselineMq5;
+    doc["delta_mq2"] = frame.deltaMq2;
+    doc["delta_mq5"] = frame.deltaMq5;
+    char buffer[256];
+    serializeJson(doc, buffer, sizeof(buffer));
+    Serial.println(buffer);
 }
 
 static void consumeCentralCommands() {
@@ -224,9 +241,11 @@ static void consumeCentralCommands() {
 
 void sensorTask(void*) {
     gFsm.handle(EVT_BOOT_COMPLETE);
+    Serial.println("{\"event\":\"BOOT\",\"device_id\":\"" MEP_DEVICE_ID "\",\"status\":\"WARMUP\",\"duration_ms\":5000}");
     vTaskDelay(pdMS_TO_TICKS(PROVISIONAL_WARMUP_MS));
     gFsm.handle(EVT_WARMUP_DONE);
 
+    Serial.println("{\"event\":\"BASELINE\",\"device_id\":\"" MEP_DEVICE_ID "\",\"status\":\"ACQUIRING\"}");
     while (!acquireStableBaseline()) {
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
@@ -447,7 +466,7 @@ static bool ensureWifi() {
     static uint32_t lastAttempt = 0;
     if (WiFi.status() == WL_CONNECTED) return true;
     const uint32_t now = millis();
-    if (now - lastAttempt >= 5000U) {
+    if (now - lastAttempt >= 10000U) {
         lastAttempt = now;
         WiFi.mode(WIFI_STA);
         WiFi.begin(MEP_WIFI_SSID, MEP_WIFI_PASSWORD);

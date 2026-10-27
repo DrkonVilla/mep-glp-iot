@@ -136,13 +136,28 @@ Concluir la presentación explicando la correlación con el documento:
 
 ## Apoyo Visual Opcional: Gemelo Digital 3D (30–45 segundos)
 
-Si se requiere apoyo visual didáctico en pantalla:
+El Gemelo Digital cuenta con dos fuentes de telemetría seleccionables en la interfaz:
+
+### Opción A: Modo Simulación (Datos Sintéticos para Demostración Didáctica)
 1. Ejecute: `exposis_twin\START_EXPOSIS.bat`
 2. En el navegador se abrirá `http://localhost:5173`.
 3. Muestre el modelo 3D del entorno comercial (cocina con sensores y extractor).
 4. Cambie interactivamente entre **NORMAL**, **PRECAUCIÓN** (halo ámbar) y **ALERTA** (halo rojo y extractor activo).
 5. Enfatice ante el docente:
    > *"Esta animación 3D es una representación visual didáctica complementaria. La evidencia científica del proyecto reside exclusivamente en los registros instrumentados de Docker, MQTT y los CSV experimentales."*
+
+### Opción B: Modo LIVE (Telemetría Directa de Hardware Real por Cable USB)
+Si desea demostrar la lectura en tiempo real del ESP32 físico conectado al PC:
+1. Conecte el ESP32 al puerto USB (detectado en `COM5`).
+2. Abra una terminal o haga doble clic en:
+   ```bat
+   INICIAR_TELEMETRIA_USB.bat
+   ```
+   *El puente USB leerá las lecturas analógicas reales del ESP32 a 115200 baudios y las publicará directamente en el broker EMQX (`127.0.0.1:1884`).*
+3. En la interfaz web del Gemelo Digital (`http://localhost:5173`), en la esquina inferior derecha, seleccione **LIVE**.
+4. La cabecera superior encenderá el indicador verde esmeralda:
+   `● LIVE — ESP32-01 (HARDWARE REAL)`
+5. En pantalla se visualizarán los valores reales de los canales analógicos ADC (MQ-2 en GPIO34 y MQ-5 en GPIO35). Al aplicar gas o acercar un encendedor/alcohol, la desviación $\Delta$ se elevará en vivo y el gemelo digital responderá en tiempo real.
 6. Para cerrar el gemelo al finalizar: `exposis_twin\STOP_EXPOSIS.bat`.
 
 ---
