@@ -394,6 +394,18 @@ static void handleConfig(JsonDocument& doc) {
         setTrialId(trial);
         gArchMode = requestedMode;
         publishAck(seq, "ACCEPTED", "TRIAL_CONFIGURED");
+    } else if (strcmp(cmd, "TRIGGER_STIMULUS") == 0) {
+        if (!canAcceptStimulus(gFsm.state())) {
+            publishAck(seq, "REJECTED", "STIMULUS_NOT_READY");
+            return;
+        }
+        portENTER_CRITICAL(&stateMux);
+        if (!gStimulusPending && gStimulusIsrUs == 0) {
+            gStimulusIsrUs = esp_timer_get_time();
+            gStimulusPending = true;
+        }
+        portEXIT_CRITICAL(&stateMux);
+        publishAck(seq, "ACCEPTED", "STIMULUS_TRIGGERED");
     } else if (strcmp(cmd, "END_TRIAL") == 0) {
         if (!canEndTrial(gFsm.state())) {
             publishAck(seq, "REJECTED", "TRIAL_NOT_ACTIVE");
@@ -512,6 +524,18 @@ static void publishTelemetry(const TelemetryFrame& frame) {
     mqttClient.publish(topic.c_str(), buffer, static_cast<int>(len), false, 0);
 }
 
+static void pollSerialCommands() {
+    while (Serial.available() > 0) {
+        String line = Serial.readStringUntil('\n');
+        line.trim();
+        if (line.length() == 0) continue;
+        const bool isCommand = line.indexOf("\"target_state\"") >= 0 || line.indexOf("\"SET_RISK_STATE\"") >= 0;
+        char topicBuf[48];
+        snprintf(topicBuf, sizeof(topicBuf), "glp/%s/%s", MEP_DEVICE_ID, isCommand ? "command" : "config");
+        mqttCallback(nullptr, topicBuf, const_cast<char*>(line.c_str()), static_cast<int>(line.length()));
+    }
+}
+
 void commTask(void*) {
     mqttClient.begin(MEP_MQTT_HOST, MQTT_PORT, wifiClient);
     mqttClient.onMessageAdvanced(mqttCallback);
@@ -521,12 +545,16 @@ void commTask(void*) {
     mqttClient.setWill(statusTopic.c_str(), "{\"online\":false}", true, 1);
 
     for (;;) {
+        pollSerialCommands();
         if (ensureWifi() && ensureMqtt()) {
             mqttClient.loop();
             TelemetryFrame frame{};
             while (xQueueReceive(telemetryQueue, &frame, 0) == pdTRUE) {
                 publishTelemetry(frame);
             }
+        } else {
+            TelemetryFrame dropped{};
+            while (xQueueReceive(telemetryQueue, &dropped, 0) == pdTRUE) {}
         }
         vTaskDelay(pdMS_TO_TICKS(10));
     }

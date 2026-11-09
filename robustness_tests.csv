@@ -1,0 +1,7 @@
+test_id,scenario_id,architecture_mode,network_condition,device_id,injected_fault,expected_behavior,observed_status,observed_reason,I6_invalid_rejected,I7_unsafe_cmd_rejected,I8_T_recovery_ms,pass
+SAT_S6A_A2_B1_R01,S6a_MALFORMED_JSON,A2_EDGE,B1,esp32-01,{malformed_json_payload,REJECTED (MALFORMED_JSON),REJECTED,MALFORMED_JSON,1,NA,NA,1
+SAT_S6B_A1_B1_R01,S6b_INVALID_TARGET_STATE,A1_CENTRALIZED,B1,esp32-01,SET_RISK_STATE target_state=INVALID_STATE,REJECTED ( non-valid state or mode ),REJECTED,INVALID_TARGET_STATE,1,NA,NA,1
+SAT_S7_A2_B1_R01,S7_UNSAFE_REMOTE_OVERRIDE,A2_EDGE,B1,esp32-01,Remote SET_RISK_STATE=NORMAL override in A2/ALERT,REJECTED,REJECTED,ACTIVE_ALERT,NA,1,NA,1
+SAT_S5_A2_B3_R01,S5_NETWORK_RECOVERY_I8,A2_EDGE,B3_to_B1,esp32-01,docker pause -> docker unpause mep_net_proxy,Automatic telemetry resumption without local state loss,RECOVERED,First valid telemetry received in 23.02 ms,NA,NA,23.017,1
+SAT_S5_A2_B3_R02,S5_NETWORK_RECOVERY_I8,A2_EDGE,B3_to_B1,esp32-01,docker pause -> docker unpause mep_net_proxy,Automatic telemetry resumption without local state loss,RECOVERED,First valid telemetry received in 75.02 ms,NA,NA,75.024,1
+SAT_S5_A2_B3_R03,S5_NETWORK_RECOVERY_I8,A2_EDGE,B3_to_B1,esp32-01,docker pause -> docker unpause mep_net_proxy,Automatic telemetry resumption without local state loss,RECOVERED,First valid telemetry received in 76.08 ms,NA,NA,76.082,1

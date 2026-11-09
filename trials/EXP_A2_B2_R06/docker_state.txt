@@ -1,0 +1,11 @@
+Timestamp: 2026-11-09T07:16:56Z
+============================================================
+DOCKER CONTAINERS STATUS:
+CONTAINER ID   IMAGE                             COMMAND                  CREATED          STATUS                    PORTS                                                                                                                                       NAMES
+74e19c3760bd   docker-network-impairment-proxy   "/usr/local/bin/entrâ€¦"   19 minutes ago   Up 19 minutes             0.0.0.0:1883->1883/tcp, [::]:1883->1883/tcp                                                                                                 mep_net_proxy
+48013539f1dc   docker-decision-service           "python -m host.deciâ€¦"   24 minutes ago   Up 24 minutes                                                                                                                                                         mep_decision_service
+6f45fad9e105   emqx/emqx:5.3.2                   "/usr/bin/docker-entâ€¦"   37 minutes ago   Up 37 minutes (healthy)   0.0.0.0:8083->8083/tcp, [::]:8083->8083/tcp, 0.0.0.0:18083->18083/tcp, [::]:18083->18083/tcp, 0.0.0.0:1884->1883/tcp, [::]:1884->1883/tcp   mep_emqx
+------------------------------------------------------------
+PROXY INSPECTION:
+mep_net_proxy state: running (Paused: false)
+tc qdisc on proxy: qdisc netem 8008: root refcnt 13 limit 1000 delay 200ms  50ms loss 10% seed 3707610036221208724
