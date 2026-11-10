@@ -67,16 +67,23 @@ def find_serial_port(preferred: str = "COM5") -> Optional[str]:
         return None
     try:
         ports = list(serial.tools.list_ports.comports())
+        if not ports:
+            return None
+        # 1. Match preferred port if currently connected
+        if preferred:
+            for p in ports:
+                if p.device.upper() == preferred.upper():
+                    return p.device
+        # 2. Match any common ESP32 USB-UART chipset (Silicon Labs, CH340, FTDI, Prolific, etc.)
         for p in ports:
-            if p.device.upper() == preferred.upper():
+            blob = f"{p.device} {p.description or ''} {getattr(p, 'manufacturer', '') or ''}".lower()
+            if any(k in blob for k in ("cp210", "ch340", "ch341", "usb", "uart", "esp32", "ftdi", "silicon labs", "prolific", "serial")):
                 return p.device
-        for p in ports:
-            desc = (p.description or "").lower()
-            if any(k in desc for k in ("cp210", "ch340", "usb", "uart", "esp32")):
-                return p.device
+        # 3. Fallback: if any serial COM port exists on this machine, select it automatically
+        return ports[0].device
     except Exception:
         pass
-    return preferred
+    return None
 
 
 class MobileBackendState:
@@ -90,6 +97,7 @@ class MobileBackendState:
         self.arch_mode = "A2_EDGE"
         self.mqtt_connected = False
         self.serial_connected = False
+        self.active_serial_port: Optional[str] = None
         self.replay_mode = False
         self.ble_ready = True
         self.cmd_seq = 50000
@@ -282,6 +290,7 @@ class MobileBackendState:
                         if detected:
                             self._ser = serial.Serial(detected, baudrate=self.baud, timeout=0.25)
                             self.serial_connected = True
+                            self.active_serial_port = detected
                             self.replay_mode = False
                     if self._ser is not None and self._ser.is_open:
                         line_bytes = self._ser.readline()
@@ -290,7 +299,8 @@ class MobileBackendState:
                             if line.startswith("{") and line.endswith("}"):
                                 ev = json.loads(line)
                                 if ev.get("event") == "TELEMETRY" or ("raw_mq2" in ev and "raw_mq5" in ev):
-                                    ch = "BLE_LOCAL_DIRECT (SIN INTERNET)" if self.network_condition == "B3" else "USB_SERIAL_COM5 + MQTT"
+                                    port_tag = (self.active_serial_port or "COM").upper()
+                                    ch = "BLE_LOCAL_DIRECT (SIN INTERNET)" if self.network_condition == "B3" else f"USB_SERIAL_{port_tag} + MQTT"
                                     self._update_from_payload(ev, ch)
                                 elif ev.get("event") in ("ACK", "TRIAL_STATE", "FAULT"):
                                     with self.lock:
@@ -303,6 +313,7 @@ class MobileBackendState:
                         continue
                 except Exception:
                     self.serial_connected = False
+                    self.active_serial_port = None
                     if self._ser is not None:
                         try:
                             self._ser.close()
