@@ -481,7 +481,11 @@ static bool ensureWifi() {
     if (now - lastAttempt >= 10000U) {
         lastAttempt = now;
         WiFi.mode(WIFI_STA);
-        WiFi.begin(MEP_WIFI_SSID, MEP_WIFI_PASSWORD);
+        if (strlen(MEP_WIFI_PASSWORD) == 0) {
+            WiFi.begin(MEP_WIFI_SSID);
+        } else {
+            WiFi.begin(MEP_WIFI_SSID, MEP_WIFI_PASSWORD);
+        }
     }
     return false;
 }
