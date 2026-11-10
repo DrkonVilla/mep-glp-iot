@@ -20,10 +20,17 @@ if not defined PIO_BIN (
 )
 
 if not defined PIO_BIN (
+    if exist ".venv\Scripts\python.exe" (
+        echo [INFO] PlatformIO no esta en .venv. Instalando automaticamente...
+        ".venv\Scripts\python.exe" -m pip install -q platformio
+        if exist ".venv\Scripts\platformio.exe" set "PIO_BIN=.venv\Scripts\platformio.exe"
+    )
+)
+
+if not defined PIO_BIN (
     echo [ERROR] No se encontro PlatformIO ni el entorno virtual .venv.
-    echo Asegurate de haber instalado los requerimientos:
-    echo   python -m venv .venv
-    echo   .venv\Scripts\pip install -r requirements.txt
+    echo Asegurate de ejecutar primero INICIAR_APP_MOVIL.bat para preparar Python,
+    echo o instala Python marcando "Add python.exe to PATH".
     echo.
     pause
     exit /b 1
