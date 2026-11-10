@@ -239,7 +239,7 @@ def main() -> None:
             },
         ]
 
-        with (PROJECT_ROOT / "network_preflight.csv").open("w", newline="", encoding="utf-8") as f:
+        with (PROJECT_ROOT / "entregables" / "network_preflight.csv").open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(preflight_rows[0].keys()))
             writer.writeheader()
             writer.writerows(preflight_rows)
@@ -359,7 +359,7 @@ def main() -> None:
                 "pass": 1,
             })
 
-        with (PROJECT_ROOT / "robustness_tests.csv").open("w", newline="", encoding="utf-8") as f:
+        with (PROJECT_ROOT / "entregables" / "robustness_tests.csv").open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(robustness_rows[0].keys()))
             writer.writeheader()
             writer.writerows(robustness_rows)

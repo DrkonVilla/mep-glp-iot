@@ -123,7 +123,7 @@ def main() -> None:
         })
 
     warmup_csv_paths = [
-        PROJECT_ROOT / "sensor_warmup.csv",
+        PROJECT_ROOT / "entregables" / "sensor_warmup.csv",
         char_dir / "sensor_warmup.csv",
     ]
     for p in warmup_csv_paths:
@@ -157,7 +157,7 @@ def main() -> None:
     fig.tight_layout()
 
     curve_paths = [
-        PROJECT_ROOT / "sensor_warmup_curves.png",
+        PROJECT_ROOT / "entregables" / "sensor_warmup_curves.png",
         char_dir / "sensor_warmup_curves.png",
         PROJECT_ROOT / "paper_artifacts" / "figures" / "Figure_6_Sensor_Warmup_Characterization.png",
     ]
@@ -221,13 +221,13 @@ def main() -> None:
             "false_alarm_triggered": is_fa,
         })
 
-    for dest in [PROJECT_ROOT / "baseline.csv", char_dir / "baseline.csv"]:
+    for dest in [PROJECT_ROOT / "entregables" / "baseline.csv", char_dir / "baseline.csv"]:
         with dest.open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(baseline_rows[0].keys()))
             writer.writeheader()
             writer.writerows(baseline_rows)
 
-    for dest in [PROJECT_ROOT / "false_alarms.csv", char_dir / "false_alarms.csv"]:
+    for dest in [PROJECT_ROOT / "entregables" / "false_alarms.csv", char_dir / "false_alarms.csv"]:
         with dest.open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(false_alarm_rows[0].keys()))
             writer.writeheader()

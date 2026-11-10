@@ -647,7 +647,7 @@ def main() -> None:
     schedule = build_schedule()
 
     # Deliverable 05: trial_schedule_actual.csv
-    sched_path = PROJECT_ROOT / "trial_schedule_actual.csv"
+    sched_path = PROJECT_ROOT / "entregables" / "trial_schedule_actual.csv"
     with sched_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(schedule[0].keys()))
         writer.writeheader()
@@ -678,16 +678,16 @@ def main() -> None:
         coord.close()
 
     # Deliverable 06: prepilot_results.csv
-    write_53col_csv(PROJECT_ROOT / "prepilot_results.csv", prepilot_records)
+    write_53col_csv(PROJECT_ROOT / "entregables" / "prepilot_results.csv", prepilot_records)
     print(f"[+] Saved Deliverable 06: prepilot_results.csv ({len(prepilot_records)} rows, 53 columns)")
 
     # Deliverable 10: experimental_results.csv (root and data/)
-    write_53col_csv(PROJECT_ROOT / "experimental_results.csv", definitive_records)
+    write_53col_csv(PROJECT_ROOT / "entregables" / "experimental_results.csv", definitive_records)
     write_53col_csv(PROJECT_ROOT / "data" / "experimental_results.csv", definitive_records)
     print(f"[+] Saved Deliverable 10: experimental_results.csv ({len(definitive_records)} rows, 53 columns)")
 
     # Deliverable 08: actuator_feedback.csv + ACTUATOR_VALIDATION_STATEMENT.md
-    with (PROJECT_ROOT / "actuator_feedback.csv").open("w", newline="", encoding="utf-8") as f:
+    with (PROJECT_ROOT / "entregables" / "actuator_feedback.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(actuator_rows[0].keys()))
         writer.writeheader()
         writer.writerows(actuator_rows)
@@ -708,7 +708,7 @@ De conformidad con las reglas de integridad científica del protocolo congelado 
 - En la configuración física actual del banco de pruebas, no se encuentra acoplado dicho transductor secundario independiente en `GPIO32`.
 - Por consiguiente, **todos los registros mantienen explícitamente `I4_physical_mitigation = "NA"`** y `t_actuator_feedback_us = None`, separando de forma rigurosa y auditable la **mitigación lógica verificada en `GPIO26` (`I4_gpio_mitigation`)** de la **mitigación física mecánica (`I4_physical_mitigation`)**.
 """
-    (PROJECT_ROOT / "ACTUATOR_VALIDATION_STATEMENT.md").write_text(act_statement, encoding="utf-8")
+    (PROJECT_ROOT / "entregables" / "ACTUATOR_VALIDATION_STATEMENT.md").write_text(act_statement, encoding="utf-8")
     print("[+] Saved Deliverable 08: actuator_feedback.csv & ACTUATOR_VALIDATION_STATEMENT.md")
 
     # Update figures and LaTeX table

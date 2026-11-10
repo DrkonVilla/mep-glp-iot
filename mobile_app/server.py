@@ -17,6 +17,7 @@ from __future__ import annotations
 import csv
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import socket
 import sys
@@ -24,6 +25,7 @@ import threading
 import time
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
+import webbrowser
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -142,7 +144,7 @@ class MobileBackendState:
                 pass
         if not frames:
             # Fallback to baseline.csv if jsonl not present
-            base_csv = PROJECT_ROOT / "baseline.csv"
+            base_csv = PROJECT_ROOT / "entregables" / "baseline.csv"
             if base_csv.exists():
                 try:
                     with base_csv.open("r", encoding="utf-8") as f:
@@ -483,10 +485,10 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
             self._send_json(payload)
             return
         if p == "/api/reports":
-            exp_rows = load_csv_rows(PROJECT_ROOT / "experimental_results.csv", limit=50)
-            pre_rows = load_csv_rows(PROJECT_ROOT / "prepilot_results.csv", limit=15)
-            rob_rows = load_csv_rows(PROJECT_ROOT / "robustness_tests.csv", limit=15)
-            net_rows = load_csv_rows(PROJECT_ROOT / "network_preflight.csv", limit=10)
+            exp_rows = load_csv_rows(PROJECT_ROOT / "entregables" / "experimental_results.csv", limit=50)
+            pre_rows = load_csv_rows(PROJECT_ROOT / "entregables" / "prepilot_results.csv", limit=15)
+            rob_rows = load_csv_rows(PROJECT_ROOT / "entregables" / "robustness_tests.csv", limit=15)
+            net_rows = load_csv_rows(PROJECT_ROOT / "entregables" / "network_preflight.csv", limit=10)
             self._send_json({
                 "summary": {
                     "total_trials": 42,
@@ -520,27 +522,41 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         self.send_error(404, "Not found")
 
 
+def bind_free_server(preferred: int) -> ThreadingHTTPServer:
+    """Bind on the first free port starting at `preferred` (avoids clashes with other local apps)."""
+    last_error: Optional[Exception] = None
+    for port in range(preferred, preferred + 30):
+        try:
+            return ThreadingHTTPServer(("0.0.0.0", port), MobileHTTPHandler)
+        except OSError as exc:
+            last_error = exc
+    raise RuntimeError(f"No hay puertos libres desde {preferred}: {last_error}")
+
+
 def main() -> None:
     import argparse
     parser = argparse.ArgumentParser(description="MEP GLP-IoT Mobile App Server")
-    parser.add_argument("--port", type=int, default=8090)
+    parser.add_argument("--port", type=int, default=8100)
     parser.add_argument("--serial-port", type=str, default="COM5")
+    parser.add_argument("--no-browser", action="store_true", help="No abrir el navegador automaticamente")
     args = parser.parse_args()
 
     STATE.serial_port = args.serial_port
+    server = bind_free_server(args.port)
+    port = server.server_address[1]
     STATE.start()
-    server = ThreadingHTTPServer(("0.0.0.0", args.port), MobileHTTPHandler)
+    if not args.no_browser and not os.environ.get("MEP_NO_BROWSER"):
+        threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}")).start()
+
     lan_ip = get_lan_ip()
-    print("=" * 70)
-    print("  MEP GLP-IoT — SERVIDOR DE APLICACION MOVIL (PORTATIL + EN VIVO)")
-    print("=" * 70)
-    print(f"  -> En esta Laptop/PC:   http://localhost:{args.port}")
-    print(f"  -> En tu Celular (WiFi): http://{lan_ip}:{args.port}")
-    print("=" * 70)
-    print("  [INFO] Si el ESP32 fisico esta conectado en USB, lee en vivo de COM5.")
-    print("  [INFO] Si se ejecuta en otra laptop sin el ESP32, reproduce automaticamente")
-    print("         las 691 tramas fisicas capturadas y permite probar A1/A2 y B1/B2/B3.")
-    print("=" * 70)
+    print("=" * 62)
+    print("  MEP GLP-IoT - App movil")
+    print("=" * 62)
+    print(f"  En esta PC:         http://localhost:{port}")
+    print(f"  En el celular WiFi: http://{lan_ip}:{port}")
+    print("=" * 62)
+    print("  ESP32 por USB: lectura en vivo. Sin ESP32: reproduce las")
+    print("  lecturas fisicas capturadas. Ctrl+C para detener.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
