@@ -65,18 +65,39 @@ Si vas a presentar desde la laptop de un compañero o docente:
 ### Requisito previo en la otra laptop:
 Tener instalado **Python 3.10 o superior** (marcando la casilla ☑️ *"Add python.exe to PATH"*).
 
-### Pasos:
+### Pasos en Windows:
 1. **Descargar el proyecto:**
    ```bash
    git clone https://github.com/DrkonVilla/mep-glp-iot.git
    ```
-   *(O descargar el archivo `.ZIP` desde GitHub y extraerlo).*
 2. **Iniciar la aplicación:**
-   Doble clic en:
-   👉 **`INICIAR_APP_MOVIL.bat`**
-   *La primera vez creará el entorno `.venv` e instalará las librerías automáticamente.*
+   Doble clic en: 👉 **`INICIAR_APP_MOVIL.bat`**
 3. **Abrir en el navegador:**
    Ingresa a: `http://localhost:8100`
+
+---
+
+### 🍎 Pasos en Mac (macOS / Linux):
+En Mac no se usan archivos `.bat` (Windows), sino los scripts `.sh` incluidos:
+
+1. **Abrir la Terminal de Mac** y clonar el repo:
+   ```bash
+   git clone https://github.com/DrkonVilla/mep-glp-iot.git
+   cd mep-glp-iot
+   ```
+2. **Dar permisos e iniciar la aplicación:**
+   ```bash
+   chmod +x *.sh
+   ./iniciar_app_movil.sh
+   ```
+   *(La primera vez crea el entorno virtual `.venv` e instala las librerías automáticamente).*
+3. **Abrir en Safari o Chrome:**
+   Ingresa a: `http://localhost:8100`
+4. **Si quieren subir el firmware al ESP32 desde Mac:**
+   ```bash
+   ./subir_firmware_esp32.sh
+   ```
+   *Mac detecta el puerto automáticamente (ej. `/dev/cu.usbserial-0001` o `/dev/cu.SLAB_USBtoUART`).*
 
 ---
 
