@@ -314,12 +314,15 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>Demostración en Vivo (Prueba de Umbrales)</span></div>
-        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">Verifica en vivo cómo responde la app ante cambios de nivel (observa cómo en A1+B3 falla por corte de red mientras en A2+B3 sí activa GPIO26):</p>
+        <div class="card-title"><span>Demostración en Vivo (Prueba de Actuadores y Umbrales)</span></div>
+        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">
+          <b>En A1 Centralizada:</b> Envía la orden remota al ESP32 por USB Serial/MQTT y activa físicamente el <b>Buzzer (GPIO19)</b>, LED Rojo (GPIO23) y Extractor (GPIO26). En B3 (corte de red) se bloquea como prueba de vulnerabilidad.<br>
+          <b>En A2 Edge:</b> El ESP32 opera de forma 100% autónoma y rechaza comandos remotos por norma de seguridad UNE-EN 50194; acerque gas real de un encendedor para disparar la alarma en el hardware.
+        </p>
         <div class="btn-group">
-          <button class="btn" onclick="sendControl('test_stimulus','NORMAL')">🟢 Aire Limpio</button>
+          <button class="btn" onclick="sendControl('test_stimulus','NORMAL')">🟢 Aire Limpio (Apagar Buzzer)</button>
           <button class="btn" style="border-color:#f59e0b;color:#fcd34d;" onclick="sendControl('test_stimulus','WARNING')">🟡 Warning (Δ=220)</button>
-          <button class="btn" style="border-color:#ef4444;color:#fca5a5;" onclick="sendControl('test_stimulus','ALERT')">🔴 Alerta (Δ=540)</button>
+          <button class="btn" style="border-color:#ef4444;color:#fca5a5;" onclick="sendControl('test_stimulus','ALERT')">🔴 Alerta (Δ=540 Activar Buzzer)</button>
         </div>
       </div>
 

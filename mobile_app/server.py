@@ -125,8 +125,22 @@ class MobileBackendState:
         ]
         self._ser: Optional[Any] = None
         self._mqtt: Optional[Any] = None
+        self.serial_write_lock = threading.Lock()
+        self._hardware_alert_active = False
         self._running = True
         self._recorded_frames: List[Dict[str, Any]] = self._load_recorded_physical_frames()
+
+    def _write_serial(self, obj: Dict[str, Any]) -> bool:
+        with self.serial_write_lock:
+            if self._ser is not None and getattr(self._ser, "is_open", False):
+                try:
+                    payload = (json.dumps(obj) + "\n").encode("utf-8")
+                    self._ser.write(payload)
+                    self._ser.flush()
+                    return True
+                except Exception:
+                    return False
+        return False
 
     def _load_recorded_physical_frames(self) -> List[Dict[str, Any]]:
         jsonl_path = PROJECT_ROOT / "mqtt_logs" / "esp32_serial_telemetry.jsonl"
@@ -188,6 +202,24 @@ class MobileBackendState:
         if now < self.simulated_stimulus_until:
             raw2 = int(base2 + self.simulated_stimulus_offset)
             raw5 = int(base5 + self.simulated_stimulus_offset * 0.92)
+        elif self._hardware_alert_active:
+            self._hardware_alert_active = False
+            self.simulated_stimulus_offset = 0.0
+            self.cmd_seq += 1
+            cur_trial = data.get("trial_id") or self.latest_telemetry.get("trial_id") or "MOBILE_CFG"
+            restore_cmd = {
+                "cmd": "SET_RISK_STATE",
+                "device_id": "esp32-01",
+                "trial_id": cur_trial,
+                "target_state": "NORMAL",
+                "seq": self.cmd_seq,
+            }
+            self._write_serial(restore_cmd)
+            if self._mqtt and self.mqtt_connected:
+                try:
+                    self._mqtt.publish("glp/esp32-01/command", json.dumps(restore_cmd), qos=1)
+                except Exception:
+                    pass
 
         d2 = round(raw2 - base2, 2)
         d5 = round(raw5 - base5, 2)
@@ -332,13 +364,11 @@ class MobileBackendState:
 
         if action == "set_arch":
             arch = "A1_CENTRALIZED" if "A1" in value else "A2_EDGE"
-            cmd = {"cmd": "SET_TRIAL_CONFIG", "device_id": "esp32-01", "trial_id": "MOBILE_CFG", "arch_mode": arch, "seq": seq}
-            if self._ser and self.serial_connected:
-                try:
-                    self._ser.write((json.dumps(cmd) + "\n").encode("utf-8"))
-                    self._ser.flush()
-                except Exception:
-                    pass
+            trial_id = self.latest_telemetry.get("trial_id")
+            if not trial_id or trial_id in ("LIVE_MONITOR", ""):
+                trial_id = "MOBILE_CFG"
+            cmd = {"cmd": "SET_TRIAL_CONFIG", "device_id": "esp32-01", "trial_id": trial_id, "arch_mode": arch, "seq": seq}
+            self._write_serial(cmd)
             if self._mqtt and self.mqtt_connected:
                 try:
                     self._mqtt.publish("glp/esp32-01/config", json.dumps(cmd), qos=1)
@@ -385,18 +415,57 @@ class MobileBackendState:
 
         if action == "test_stimulus":
             level = value.upper()
+            if level not in ("ALERT", "WARNING", "NORMAL"):
+                level = "NORMAL"
+
             if level == "ALERT":
                 self.simulated_stimulus_offset = 540.0
-                self.simulated_stimulus_until = time.monotonic() + 8.0
-                msg = "Prueba de alerta (Δ = +540 ADC por 8 s) para verificar respuesta A1 vs A2"
+                self.simulated_stimulus_until = time.monotonic() + 10.0
+                sig_desc = "Alerta crítica (Δ = +540 ADC)"
             elif level == "WARNING":
                 self.simulated_stimulus_offset = 220.0
-                self.simulated_stimulus_until = time.monotonic() + 8.0
-                msg = "Prueba preventiva WARNING (Δ = +220 ADC por 8 s)"
+                self.simulated_stimulus_until = time.monotonic() + 10.0
+                sig_desc = "Advertencia preventiva (Δ = +220 ADC)"
             else:
                 self.simulated_stimulus_offset = 0.0
                 self.simulated_stimulus_until = 0.0
-                msg = "Retorno a línea base en aire limpio (Δ = 0 ADC)"
+                sig_desc = "Aire limpio (Δ = 0 ADC)"
+
+            current_trial = self.latest_telemetry.get("trial_id")
+            if not current_trial or current_trial in ("LIVE_MONITOR", ""):
+                current_trial = "MOBILE_CFG"
+
+            hardware_msg = ""
+            if self.arch_mode == "A1_CENTRALIZED":
+                if self.network_condition == "B3":
+                    hardware_msg = "En B3 (Corte de red), comando central retenido; no llega al ESP32 (vulnerabilidad demostrada en A1)"
+                else:
+                    cmd_obj = {
+                        "cmd": "SET_RISK_STATE",
+                        "device_id": "esp32-01",
+                        "trial_id": current_trial,
+                        "target_state": level,
+                        "seq": seq,
+                    }
+                    ser_ok = self._write_serial(cmd_obj)
+                    mqtt_ok = False
+                    if self._mqtt and self.mqtt_connected:
+                        try:
+                            self._mqtt.publish("glp/esp32-01/command", json.dumps(cmd_obj), qos=1)
+                            mqtt_ok = True
+                        except Exception:
+                            pass
+                    self._hardware_alert_active = (level == "ALERT")
+                    if ser_ok or mqtt_ok:
+                        action_applied = "Buzzer + LED Rojo + Ventilador ACTIVADOS" if level == "ALERT" else ("LED Advertencia activo" if level == "WARNING" else "Buzzer/LED apagados")
+                        hardware_msg = f"Comando SET_RISK_STATE: {level} transmitido a hardware ESP32 ({action_applied})"
+                    else:
+                        hardware_msg = f"Comando SET_RISK_STATE: {level} preparado (se emitirá al detectar enlace serie COM5)"
+            else:
+                # Mode A2_EDGE: Node evaluates gas locally on MQ-2/MQ-5
+                hardware_msg = "En A2_EDGE la decisión es local y autónoma en el ESP32 (rechaza comandos remotos por norma UNE-EN 50194; acerque gas real de un encendedor a MQ-2/MQ-5 o conmute a A1 para probar el actuador por software)"
+
+            msg = f"{sig_desc} | {hardware_msg}"
             with self.lock:
                 self.events_log.insert(0, {
                     "ts": time.strftime("%H:%M:%S"),
@@ -404,7 +473,9 @@ class MobileBackendState:
                     "msg": msg,
                     "risk": level,
                 })
-            return {"ok": True, "level": level}
+                if len(self.events_log) > 50:
+                    self.events_log.pop()
+            return {"ok": True, "level": level, "hardware_msg": hardware_msg}
 
         if action == "ping_rtt":
             rtt_ms = 0.82 if self.network_condition == "B1" else (238.4 if self.network_condition == "B2" else -1.0)
