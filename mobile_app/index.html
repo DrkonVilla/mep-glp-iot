@@ -314,6 +314,16 @@
       </div>
 
       <div class="card">
+        <div class="card-title"><span>Demostración en Vivo (Prueba de Umbrales)</span></div>
+        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">Verifica en vivo cómo responde la app ante cambios de nivel (observa cómo en A1+B3 falla por corte de red mientras en A2+B3 sí activa GPIO26):</p>
+        <div class="btn-group">
+          <button class="btn" onclick="sendControl('test_stimulus','NORMAL')">🟢 Aire Limpio</button>
+          <button class="btn" style="border-color:#f59e0b;color:#fcd34d;" onclick="sendControl('test_stimulus','WARNING')">🟡 Warning (Δ=220)</button>
+          <button class="btn" style="border-color:#ef4444;color:#fca5a5;" onclick="sendControl('test_stimulus','ALERT')">🔴 Alerta (Δ=540)</button>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-title"><span>Comunicaciones Sin Internet (BLE / Local)</span></div>
         <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">
           Permite recibir alertas críticas del ESP32 vía Bluetooth Low Energy (Web Bluetooth API) o enlace local directo cuando se corta Internet o el broker MQTT (B3):
