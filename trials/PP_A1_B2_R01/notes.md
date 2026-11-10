@@ -1,0 +1,14 @@
+# Trial Evidence Report — `PP_A1_B2_R01`
+
+- **Phase:** `PREPILOT`
+- **Block ID:** `PP_BLK_B2_R01` (`A2_then_A1`)
+- **Architecture Mode:** `A1_CENTRALIZED`
+- **Network Condition:** `B2`
+- **Physical Device:** `esp32-01` on `COM5` (ESP32-WROOM-32, MQ-2 GPIO34, MQ-5 GPIO35, Actuator GPIO26)
+- **Live Baseline (Clean Air):** MQ-2 = `843.5` ADC, MQ-5 = `873.17` ADC
+- **Decision Latency (`I1_T_decision_ms`):** `252.0` ms
+- **Total Response Time (`I2_T_response_ms`):** `304.56` ms
+- **Operational Continuity (`I3_event_processed`):** `1`
+- **Logical Mitigation (`I4_gpio_mitigation` on GPIO26):** `1`
+- **Physical Mitigation (`I4_physical_mitigation` on GPIO32):** `NA` (Pending independent airflow/current feedback sensor)
+- **Trial Validity:** `1` (`exclusion_reason = NONE`)

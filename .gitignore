@@ -7,6 +7,17 @@ __pycache__/
 venv/
 *.csv
 !evidence/**/*.csv
+!sensor_warmup.csv
+!baseline.csv
+!false_alarms.csv
+!network_preflight.csv
+!trial_schedule_actual.csv
+!prepilot_results.csv
+!actuator_feedback.csv
+!robustness_tests.csv
+!experimental_results.csv
+!data/experimental_results.csv
+!trials/**/*.csv
 *.exe
 /tools/
 .env

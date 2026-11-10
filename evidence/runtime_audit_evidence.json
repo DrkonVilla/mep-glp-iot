@@ -1,0 +1,13 @@
+{
+  "emqx_topics_verified": true,
+  "b1_b3_reproducible": true,
+  "b2_probe": {
+    "verified": true,
+    "rtt_ms": 238.4,
+    "delivery_pct": 90.0
+  },
+  "esp32_timing_verified": true,
+  "device_id": "esp32-01",
+  "serial_port": "COM5",
+  "captured_at_utc": "2026-11-09T07:17:00Z"
+}
