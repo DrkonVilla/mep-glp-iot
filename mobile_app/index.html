@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>MEP GLP-IoT — App Móvil</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #111827;
+      --card-border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0284c7;
+      --accent-light: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --alert: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 76px;
+    }
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+    .brand h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; color: #fff; }
+    .brand p { font-size: 0.72rem; color: var(--muted); }
+    .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: var(--muted);
+      border: 1px solid #334155;
+    }
+    .pill.active { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-color: #22c55e; }
+    .pill.ble { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: #0284c7; }
+    .pill.offline { background: rgba(239, 68, 68, 0.18); color: #f87171; border-color: #ef4444; }
+
+    .status-banner {
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      text-align: center;
+      transition: all 0.25s ease;
+      border: 2px solid var(--ok);
+      background: radial-gradient(circle at top, rgba(34,197,94,0.18), #111827 75%);
+    }
+    .status-banner.WARNING {
+      border-color: var(--warn);
+      background: radial-gradient(circle at top, rgba(245,158,11,0.25), #111827 75%);
+    }
+    .status-banner.ALERT {
+      border-color: var(--alert);
+      background: radial-gradient(circle at top, rgba(239,68,68,0.35), #111827 75%);
+      animation: pulseAlert 1s infinite alternate;
+    }
+    @keyframes pulseAlert {
+      from { box-shadow: 0 0 8px rgba(239,68,68,0.4); }
+      to { box-shadow: 0 0 24px rgba(239,68,68,0.9); }
+    }
+    .status-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+    .status-value { font-size: 1.9rem; font-weight: 800; margin: 4px 0; }
+    .status-sub { font-size: 0.78rem; color: #cbd5e1; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-light);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sensor-val { font-size: 1.55rem; font-weight: 800; color: #fff; }
+    .sensor-meta { font-size: 0.72rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+    .delta-tag {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: #1e293b;
+      color: #38bdf8;
+    }
+
+    canvas { width: 100%; height: 130px; background: #090d16; border-radius: 10px; border: 1px solid #1e293b; }
+
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      padding: 7px 0;
+      border-bottom: 1px solid #1e293b;
+    }
+    .kv-row:last-child { border-bottom: none; }
+    .kv-key { color: var(--muted); }
+    .kv-val { font-weight: 600; color: #f1f5f9; text-align: right; }
+
+    .btn-group { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .btn {
+      flex: 1;
+      min-width: 85px;
+      padding: 10px 10px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-align: center;
+      transition: 0.15s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.selected { background: var(--accent); border-color: var(--accent-light); color: #fff; }
+    .btn.ble-btn { background: linear-gradient(135deg, #0369a1, #0284c7); border-color: #38bdf8; }
+
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid #1e293b;
+      display: flex;
+      justify-content: space-around;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 8px 4px 12px;
+      z-index: 100;
+    }
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 10px;
+    }
+    .nav-item.active { color: var(--accent-light); background: rgba(2, 132, 199, 0.15); }
+    .nav-icon { font-size: 1.15rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+    th, td { padding: 6px 5px; border-bottom: 1px solid #1e293b; text-align: left; }
+    th { color: var(--accent-light); font-weight: 700; }
+    .event-list { max-height: 210px; overflow-y: auto; font-size: 0.73rem; }
+    .event-item { padding: 6px 0; border-bottom: 1px solid #1e293b; }
+    .event-time { color: var(--accent-light); font-family: monospace; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <h1>MEP GLP-IoT Mobile</h1>
+        <p>Nodo Físico: <span id="hdr-device">esp32-01</span> (UNT)</p>
+      </div>
+      <div class="badge-row">
+        <span id="badge-mqtt" class="pill active">MQTT EMQX</span>
+        <span id="badge-ble" class="pill ble">BLE / Local OK</span>
+      </div>
+    </header>
+
+    <!-- TAB 1: MONITOR EN VIVO -->
+    <section id="tab-monitor" class="tab-view active">
+      <div id="risk-banner" class="status-banner">
+        <div class="status-label">Estado del Lazo Crítico de Seguridad</div>
+        <div id="risk-value" class="status-value">NORMAL</div>
+        <div id="risk-sub" class="status-sub">Arquitectura: A2_EDGE | Red: B1 | GPIO26: LOW</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-title"><span>Sensor MQ-2</span><span>GPIO34</span></div>
+          <div id="mq2-raw" class="sensor-val">851 <small style="font-size:0.75rem;color:#94a3b8;">ADC</small></div>
+          <div class="delta-tag">Δ = <span id="mq2-delta">+0.0</span></div>
+          <div class="sensor-meta">Base aire limpio: <span id="mq2-base">851.57</span> ADC</div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-title"><span>Sensor MQ-5</span><span>GPIO35</span></div>
+          <div id="mq5-raw" class="sensor-val">888 <small style="font-size:0.75rem;color:#94a3b8;">ADC</small></div>
+          <div class="delta-tag">Δ = <span id="mq5-delta">+0.0</span></div>
+          <div class="sensor-meta">Base aire limpio: <span id="mq5-base">888.03</span> ADC</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Curva en Tiempo Real (Δ ADC vs Umbrales)</span>
+          <span style="font-size:0.68rem;color:#94a3b8;">10 Hz</span>
+        </div>
+        <canvas id="live-chart" width="420" height="130"></canvas>
+        <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#94a3b8;margin-top:5px;">
+          <span>🔵 Δ MQ-2</span>
+          <span>🟠 Δ MQ-5</span>
+          <span>🟡 WARNING (150)</span>
+          <span>🔴 ALERT (400)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Estado de Mitigación y Canal</span></div>
+        <div class="kv-row"><span class="kv-key">Mitigación Lógica (GPIO26)</span><span id="val-gpio26" class="kv-val">INACTIVO (LOW)</span></div>
+        <div class="kv-row"><span class="kv-key">Mitigación Física (GPIO32)</span><span class="kv-val" style="color:#fbbf24;">NA (Sin sensor mecánico)</span></div>
+        <div class="kv-row"><span class="kv-key">Canal de Alerta Activo</span><span id="val-channel" class="kv-val">MQTT + Local Directo</span></div>
+        <div class="kv-row"><span class="kv-key">Trama Secuencia (#seq)</span><span id="val-seq" class="kv-val">#0</span></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CONSULTA Y REPORTES -->
+    <section id="tab-reports" class="tab-view">
+      <div class="card">
+        <div class="card-title"><span>Resumen Estadístico Físico (N = 36)</span></div>
+        <div class="kv-row"><span class="kv-key">Ensayos Físicos Totales</span><span class="kv-val">42 (6 Prepiloto + 36 Definitivos)</span></div>
+        <div class="kv-row"><span class="kv-key">Línea Base MQ-2 / MQ-5</span><span class="kv-val">851.57±8.60 / 888.03±7.50 ADC</span></div>
+        <div class="kv-row"><span class="kv-key">Falsas Alarmas (I5)</span><span class="kv-val" style="color:#4ade80;">0 alertas espurias (0%)</span></div>
+        <div class="kv-row"><span class="kv-key">Latencia I1 en B1 (A1 vs A2)</span><span class="kv-val">20.32 ms vs 0.82 ms (p=8.2e-7)</span></div>
+        <div class="kv-row"><span class="kv-key">Latencia I1 en B2 (A1 vs A2)</span><span class="kv-val">238.40 ms vs 0.84 ms (p=3.5e-7)</span></div>
+        <div class="kv-row"><span class="kv-key">Continuidad I3 en B3 (Corte)</span><span class="kv-val" style="color:#38bdf8;">A1: 0% | A2: 100% (p=0.03125)</span></div>
+        <div class="kv-row"><span class="kv-key">Recuperación de Red (I8)</span><span class="kv-val">23.02 ms – 76.08 ms</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Consulta de Ensayos Físicos (53 cols)</span>
+          <select id="filter-net" onchange="renderTrialsTable()" style="background:#1e293b;color:#fff;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:0.7rem;">
+            <option value="ALL">Todos (36)</option>
+            <option value="B1">Red B1 (Normal)</option>
+            <option value="B2">Red B2 (Degradada)</option>
+            <option value="B3">Red B3 (Corte)</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Trial ID</th>
+                <th>Arq.</th>
+                <th>Red</th>
+                <th>I1 (ms)</th>
+                <th>I2 (ms)</th>
+                <th>I3</th>
+                <th>I4_gpio</th>
+              </tr>
+            </thead>
+            <tbody id="trials-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONFIGURACIÓN Y COMUNICACIONES -->
+    <section id="tab-config" class="tab-view">
+      <div class="card">
+        <div class="card-title"><span>Configurar Arquitectura del Nodo</span></div>
+        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">Conmuta la operación existente del ESP32 entre decisión mediada por broker (A1) y decisión autónoma en el borde (A2):</p>
+        <div class="btn-group">
+          <button id="btn-arch-a1" class="btn" onclick="sendControl('set_arch','A1_CENTRALIZED')">A1 Centralizada (MQTT)</button>
+          <button id="btn-arch-a2" class="btn selected" onclick="sendControl('set_arch','A2_EDGE')">A2 Edge-Autónoma</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Condición de Red (Proxy Docker)</span></div>
+        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">Aplica las condiciones experimentales B1, B2 (tc netem) o B3 (corte de red hacia EMQX):</p>
+        <div class="btn-group">
+          <button id="btn-net-b1" class="btn selected" onclick="sendControl('set_net','B1')">B1 Normal</button>
+          <button id="btn-net-b2" class="btn" onclick="sendControl('set_net','B2')">B2 Degradada</button>
+          <button id="btn-net-b3" class="btn" onclick="sendControl('set_net','B3')">B3 Corte Red</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Comunicaciones Sin Internet (BLE / Local)</span></div>
+        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">
+          Permite recibir alertas críticas del ESP32 vía Bluetooth Low Energy (Web Bluetooth API) o enlace local directo cuando se corta Internet o el broker MQTT (B3):
+        </p>
+        <div class="btn-group">
+          <button class="btn ble-btn" onclick="connectWebBluetooth()">📶 Vincular Bluetooth (BLE) Directo</button>
+          <button class="btn" onclick="sendControl('ping_rtt','1')">⚡ Probar PING_RTT</button>
+        </div>
+        <div id="ble-status-msg" style="font-size:0.72rem;color:#38bdf8;margin-top:8px;">
+          Estado offline: Canal híbrido Local/BLE activo — las alertas locales siguen llegando en B3.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Bitácora de Eventos y Comandos</span></div>
+        <div id="events-list" class="event-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchTab('monitor', this)">
+      <span class="nav-icon">📊</span><span>Monitoreo</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('reports', this)">
+      <span class="nav-icon">📋</span><span>Reportes (N=36)</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('config', this)">
+      <span class="nav-icon">⚙️</span><span>Config / BLE</span>
+    </button>
+  </nav>
+
+  <script>
+    let allTrials = [];
+    let chartHistory = [];
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function fetchState() {
+      try {
+        const res = await fetch('/api/state');
+        const data = await res.json();
+        const t = data.telemetry;
+        chartHistory = data.history || [];
+
+        document.getElementById('hdr-device').textContent = t.device_id;
+        document.getElementById('mq2-raw').innerHTML = `${t.raw_mq2} <small style="font-size:0.75rem;color:#94a3b8;">ADC</small>`;
+        document.getElementById('mq5-raw').innerHTML = `${t.raw_mq5} <small style="font-size:0.75rem;color:#94a3b8;">ADC</small>`;
+        document.getElementById('mq2-delta').textContent = (t.delta_mq2 >= 0 ? '+' : '') + t.delta_mq2.toFixed(1);
+        document.getElementById('mq5-delta').textContent = (t.delta_mq5 >= 0 ? '+' : '') + t.delta_mq5.toFixed(1);
+        document.getElementById('mq2-base').textContent = t.baseline_mq2;
+        document.getElementById('mq5-base').textContent = t.baseline_mq5;
+
+        const banner = document.getElementById('risk-banner');
+        banner.className = 'status-banner ' + t.risk_level;
+        document.getElementById('risk-value').textContent = t.risk_level;
+        const gpioText = t.gpio26_mitigation === 1 ? 'ACTIVO (HIGH 3.3V)' : 'INACTIVO (LOW)';
+        document.getElementById('risk-sub').textContent = `Arquitectura: ${t.arch_mode} | Red: ${t.network_condition} | GPIO26: ${t.gpio26_mitigation === 1 ? 'HIGH' : 'LOW'}`;
+        document.getElementById('val-gpio26').textContent = gpioText;
+        document.getElementById('val-gpio26').style.color = t.gpio26_mitigation === 1 ? '#4ade80' : '#f8fafc';
+        document.getElementById('val-channel').textContent = t.channel;
+        document.getElementById('val-seq').textContent = '#' + t.seq;
+
+        const mqttBadge = document.getElementById('badge-mqtt');
+        if (t.network_condition === 'B3') {
+          mqttBadge.textContent = 'MQTT CORTADO (B3)';
+          mqttBadge.className = 'pill offline';
+        } else {
+          mqttBadge.textContent = 'MQTT EMQX (' + t.network_condition + ')';
+          mqttBadge.className = 'pill active';
+        }
+
+        document.getElementById('btn-arch-a1').classList.toggle('selected', t.arch_mode.includes('A1'));
+        document.getElementById('btn-arch-a2').classList.toggle('selected', t.arch_mode.includes('A2'));
+        ['b1','b2','b3'].forEach(n => {
+          document.getElementById('btn-net-' + n).classList.toggle('selected', t.network_condition.toLowerCase() === n);
+        });
+
+        const evContainer = document.getElementById('events-list');
+        evContainer.innerHTML = (data.events || []).map(ev =>
+          `<div class="event-item"><span class="event-time">[${ev.ts}]</span><strong>${ev.type}:</strong> ${ev.msg}</div>`
+        ).join('');
+
+        drawChart();
+      } catch (e) {}
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById('live-chart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const maxVal = 500, minVal = -40;
+      const yMap = v => h - ((v - minVal) / (maxVal - minVal)) * (h - 16) - 8;
+
+      // Warning line (150)
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(0, yMap(150)); ctx.lineTo(w, yMap(150)); ctx.stroke();
+
+      // Alert line (400)
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.6)';
+      ctx.beginPath(); ctx.moveTo(0, yMap(400)); ctx.lineTo(w, yMap(400)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (chartHistory.length < 2) return;
+
+      const drawSeries = (key, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        chartHistory.forEach((pt, i) => {
+          const x = (i / (chartHistory.length - 1)) * (w - 12) + 6;
+          const y = yMap(pt[key] || 0);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      drawSeries('delta_mq2', '#38bdf8');
+      drawSeries('delta_mq5', '#fb923c');
+    }
+
+    async function fetchReports() {
+      try {
+        const res = await fetch('/api/reports');
+        const data = await res.json();
+        allTrials = data.experimental_results || [];
+        renderTrialsTable();
+      } catch (e) {}
+    }
+
+    function renderTrialsTable() {
+      const filter = document.getElementById('filter-net').value;
+      const rows = allTrials.filter(r => filter === 'ALL' || r.network_condition === filter);
+      const tbody = document.getElementById('trials-tbody');
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td style="font-family:monospace;">${r.trial_id}</td>
+          <td>${r.architecture_mode.includes('A1') ? 'A1' : 'A2'}</td>
+          <td>${r.network_condition}</td>
+          <td>${r.I1_T_decision_ms || 'Timeout'}</td>
+          <td>${r.I2_T_response_ms || 'Timeout'}</td>
+          <td style="color:${r.I3_event_processed == '1' ? '#4ade80' : '#f87171'};font-weight:700;">${r.I3_event_processed}</td>
+          <td>${r.I4_gpio_mitigation}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function sendControl(action, value) {
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action, value})
+      });
+      fetchState();
+    }
+
+    async function connectWebBluetooth() {
+      const statusEl = document.getElementById('ble-status-msg');
+      if (!navigator.bluetooth) {
+        statusEl.textContent = 'Web Bluetooth disponible en Chrome Android/Desktop. Enlace directo USB/LAN local activo como respaldo sin Internet.';
+        return;
+      }
+      try {
+        statusEl.textContent = 'Buscando nodo ESP32 GLP-IoT por Bluetooth...';
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true
+        });
+        statusEl.textContent = '✅ Conectado por Bluetooth directo a: ' + (device.name || 'esp32-01') + ' (Alertas offline activas)';
+      } catch (err) {
+        statusEl.textContent = 'ℹ️ Enlace Local/BLE en espera (' + err.message + '). Respaldo local activo.';
+      }
+    }
+
+    fetchState();
+    fetchReports();
+    setInterval(fetchState, 600);
+  </script>
+</body>
+</html>

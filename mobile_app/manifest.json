@@ -1,0 +1,10 @@
+{
+  "name": "MEP GLP-IoT Mobile Monitor",
+  "short_name": "MEP GLP-IoT",
+  "description": "Aplicación móvil de monitoreo, consulta, reportes y configuración para el sistema IoT Edge-Autónomo de detección y mitigación de fugas de GLP (UNT).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f19",
+  "theme_color": "#0284c7",
+  "orientation": "portrait"
+}
