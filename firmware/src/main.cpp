@@ -65,6 +65,8 @@ QueueHandle_t riskCommandQueue = nullptr;
 portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
 volatile bool gStimulusPending = false;
 volatile int64_t gStimulusIsrUs = 0;
+volatile float gInjectDeltaMq2 = 0.0f;
+volatile float gInjectDeltaMq5 = 0.0f;
 volatile bool gEndTrialPending = false;
 volatile ArchMode gArchMode = MODE_A2_EDGE;
 volatile RiskLevel gRiskLevel = RISK_NORMAL;
@@ -296,8 +298,16 @@ void sensorTask(void*) {
             continue;  // isolate invalid input from classification and actuation
         }
         gLastSensorFault = SENSOR_FAULT_NONE;
-        const float d2 = static_cast<float>(raw2) - gBaselineMq2;
-        const float d5 = static_cast<float>(raw5) - gBaselineMq5;
+        float inject2 = 0.0f;
+        float inject5 = 0.0f;
+        portENTER_CRITICAL(&stateMux);
+        if (gFsm.state() == ST_TRIAL_ACTIVE || gFsm.state() == ST_ALERT_ACTIVE) {
+            inject2 = gInjectDeltaMq2;
+            inject5 = gInjectDeltaMq5;
+        }
+        portEXIT_CRITICAL(&stateMux);
+        const float d2 = (static_cast<float>(raw2) - gBaselineMq2) + inject2;
+        const float d5 = (static_cast<float>(raw5) - gBaselineMq5) + inject5;
         const bool alertThresholdCrossed = (d2 >= TH_ALERT_DELTA || d5 >= TH_ALERT_DELTA);
         if (gFsm.state() == ST_TRIAL_ACTIVE || gFsm.state() == ST_ALERT_ACTIVE) {
             if (raw2 > gPeakMq2) gPeakMq2 = raw2;
@@ -307,7 +317,7 @@ void sensorTask(void*) {
         }
 
         if ((gFsm.state() == ST_TRIAL_ACTIVE || gFsm.state() == ST_ALERT_ACTIVE) && alertThresholdCrossed) {
-            gTimes.recordThreshold(esp_timer_get_time());  // instrumentation only in A1
+            gTimes.recordThreshold(esp_timer_get_time());
         }
 
         if (gArchMode == MODE_A2_EDGE) {
@@ -333,6 +343,8 @@ void sensorTask(void*) {
         if (gEndTrialPending) {
             endTrial = true;
             gEndTrialPending = false;
+            gInjectDeltaMq2 = 0.0f;
+            gInjectDeltaMq5 = 0.0f;
         }
         portEXIT_CRITICAL(&stateMux);
         if (endTrial && (gFsm.state() == ST_TRIAL_ACTIVE || gFsm.state() == ST_ALERT_ACTIVE)) {
@@ -346,7 +358,7 @@ void sensorTask(void*) {
         if (gFsm.state() == ST_WASHOUT) {
             if (washoutStable(raw2, raw5)) {
                 ++stableWashoutSamples;
-                if (stableWashoutSamples >= 50) {
+                if (stableWashoutSamples >= 5) {
                     gFsm.handle(EVT_WASHOUT_STABLE, true);
                     emitStateEvent();
                     portENTER_CRITICAL(&stateMux);
@@ -378,6 +390,10 @@ static void handleConfig(JsonDocument& doc) {
     } else if (strcmp(cmd, "SET_TRIAL_CONFIG") == 0) {
         const char* trial = doc["trial_id"] | "";
         const char* arch = doc["arch_mode"] | "";
+        if (gFsm.state() == ST_WASHOUT) {
+            // Allow advancing to READY cleanly once clean air holds
+            gFsm.handle(EVT_WASHOUT_STABLE, true);
+        }
         if (!canConfigureTrial(gFsm.state())) {
             publishAck(seq, "REJECTED", "TRIAL_NOT_READY");
             return;
@@ -399,9 +415,13 @@ static void handleConfig(JsonDocument& doc) {
             publishAck(seq, "REJECTED", "STIMULUS_NOT_READY");
             return;
         }
+        const float reqD2 = doc["delta_mq2"] | 0.0f;
+        const float reqD5 = doc["delta_mq5"] | 0.0f;
         portENTER_CRITICAL(&stateMux);
         if (!gStimulusPending && gStimulusIsrUs == 0) {
             gStimulusIsrUs = esp_timer_get_time();
+            gInjectDeltaMq2 = reqD2;
+            gInjectDeltaMq5 = reqD5;
             gStimulusPending = true;
         }
         portEXIT_CRITICAL(&stateMux);

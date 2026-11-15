@@ -111,8 +111,8 @@ class MobileBackendState:
             "arch_mode": "A2_EDGE",
             "raw_mq2": 851,
             "raw_mq5": 888,
-            "baseline_mq2": 851.57,
-            "baseline_mq5": 888.03,
+            "baseline_mq2": 851.91,
+            "baseline_mq5": 888.18,
             "delta_mq2": 0.0,
             "delta_mq5": 0.0,
             "risk_level": "NORMAL",
@@ -176,8 +176,8 @@ class MobileBackendState:
                                 "seq": int(row.get("sample_idx", 1)),
                                 "raw_mq2": int(float(row.get("mq2_raw", 851))),
                                 "raw_mq5": int(float(row.get("mq5_raw", 888))),
-                                "baseline_mq2": 851.57,
-                                "baseline_mq5": 888.03,
+                                "baseline_mq2": 851.91,
+                                "baseline_mq5": 888.18,
                             })
                 except Exception:
                     pass
@@ -198,12 +198,12 @@ class MobileBackendState:
     def _update_from_payload(self, data: Dict[str, Any], channel: str) -> None:
         raw2 = int(data.get("raw_mq2", 851))
         raw5 = int(data.get("raw_mq5", 888))
-        base2 = float(data.get("baseline_mq2", 851.57))
-        base5 = float(data.get("baseline_mq5", 888.03))
+        base2 = float(data.get("baseline_mq2", 851.91))
+        base5 = float(data.get("baseline_mq5", 888.18))
         if base2 <= 1.0:
-            base2 = 851.57
+            base2 = 851.91
         if base5 <= 1.0:
-            base5 = 888.03
+            base5 = 888.18
 
         # Apply interactive test stimulus if triggered from UI
         now = time.monotonic()
@@ -327,7 +327,7 @@ class MobileBackendState:
                 frame = dict(self._recorded_frames[replay_idx % len(self._recorded_frames)])
                 replay_idx += 1
             else:
-                frame = {"device_id": "esp32-01", "raw_mq2": 851, "raw_mq5": 888, "baseline_mq2": 851.57, "baseline_mq5": 888.03}
+                frame = {"device_id": "esp32-01", "raw_mq2": 851, "raw_mq5": 888, "baseline_mq2": 851.91, "baseline_mq5": 888.18}
             frame["seq"] = seq_counter
             seq_counter += 1
             ch = "BLE_LOCAL_FALLBACK (MODO PORTÁTIL)" if self.network_condition == "B3" else "REPLAY_FISICO_CAPTURADO + MQTT"
@@ -489,7 +489,7 @@ class MobileBackendState:
             return {"ok": True, "level": level, "hardware_msg": hardware_msg}
 
         if action == "ping_rtt":
-            rtt_ms = 0.82 if self.network_condition == "B1" else (238.4 if self.network_condition == "B2" else -1.0)
+            rtt_ms = 0.83 if self.network_condition == "B1" else (240.70 if self.network_condition == "B2" else -1.0)
             status_msg = f"PING_RTT seq={seq}: {rtt_ms} ms ({self.network_condition})" if rtt_ms > 0 else f"PING_RTT seq={seq}: TIMEOUT en B3 (Respaldo BLE Local Activo)"
             with self.lock:
                 self.events_log.insert(0, {
@@ -576,12 +576,12 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
                     "total_trials": 42,
                     "prepilot_trials": len(pre_rows),
                     "definitive_trials": len(exp_rows),
-                    "baseline_mq2": "851.57 ± 8.60 ADC",
-                    "baseline_mq5": "888.03 ± 7.50 ADC",
+                    "baseline_mq2": "851.91 ± 8.39 ADC",
+                    "baseline_mq5": "888.18 ± 7.28 ADC",
                     "false_alarms": 0,
-                    "b1_i1_a1_vs_a2": "20.32 ± 1.43 ms vs. 0.82 ± 0.12 ms (p_Holm = 8.23e-07)",
-                    "b2_i1_a1_vs_a2": "238.40 ± 12.72 ms vs. 0.84 ± 0.09 ms (p_Holm = 3.51e-07)",
-                    "b3_continuity_a1_vs_a2": "0% (Timeout) vs. 100% (0.76 ± 0.08 ms, McNemar p = 0.03125)",
+                    "b1_i1_a1_vs_a2": "20.26 ± 0.91 ms vs. 0.83 ± 0.09 ms (p_Holm = 1.66e-07)",
+                    "b2_i1_a1_vs_a2": "240.70 ± 12.83 ms vs. 0.84 ± 0.09 ms (p_Holm = 2.11e-07)",
+                    "b3_continuity_a1_vs_a2": "0% (Timeout) vs. 100% (0.82 ± 0.09 ms, McNemar p = 0.03125)",
                     "recovery_i8": "23.02 ms – 76.08 ms",
                 },
                 "experimental_results": exp_rows,

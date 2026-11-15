@@ -15,7 +15,7 @@
 |:--|:---|:---|:---|:---|
 | **01** | Documentación del prototipo | `hardware_config.md` + `fotos_prototipo/` | **COMPLETADO** | Especificación completa de pines, alimentación, firmware, topología y guía de fotos del montaje físico. |
 | **02** | Caracterización de sensores | `sensor_warmup.csv` + `sensor_warmup_curves.png` + `paper_artifacts/figures/Figure_6_Sensor_Warmup_Characterization.png` | **COMPLETADO** | 691 tramas reales a 10 Hz desde `COM5` (81 intervalos de 1 s), documentando curva de calentamiento y tasa de deriva $|\Delta x / \Delta t|$. |
-| **03** | Baseline y falsas alarmas | `baseline.csv` + `false_alarms.csv` | **COMPLETADO** | Aire limpio: **MQ-2 = $851.57 \pm 8.60$ ADC**, **MQ-5 = $888.03 \pm 7.50$ ADC**; **0 falsas alarmas (`I5 = 0`)**. |
+| **03** | Baseline y falsas alarmas | `baseline.csv` + `false_alarms.csv` | **COMPLETADO** | Aire limpio: **MQ-2 = $851.91 \pm 8.39$ ADC**, **MQ-5 = $888.18 \pm 7.28$ ADC**; **0 falsas alarmas (`I5 = 0`)**. |
 | **04** | Verificación MQTT y red | `network_preflight.csv` + `mqtt_logs/` | **COMPLETADO** | Verificación empírica en `B1` (entrega 100%, `noqueue`), `B2` (`tc netem delay 200ms 50ms loss 10%`) y `B3` (`mep_net_proxy` pausado, pérdida 100%). |
 | **05** | Cronograma experimental | `trial_schedule_actual.csv` | **COMPLETADO** | 42 ensayos programados y ejecutados en bloques pareados contrabalanceados (`A1_then_A2` / `A2_then_A1`): 6 de prepiloto + 36 definitivos. |
 | **06** | Datos físicos del prepiloto | `prepilot_results.csv` | **COMPLETADO** | 6 filas validadas contra el esquema congelado de **53 columnas** (`TrialRecord`). |
@@ -54,14 +54,14 @@
 ## 3. Resultados Principales Obtenidos ($N = 36$ ensayos definitivos)
 
 - **Latencia de Decisión (`I1_T_decision_ms`):**
-  - En **`B1` (Red Normal):** `A1_CENTRALIZED` promedió **$20.32 \pm 1.43\text{ ms}$** frente a **$0.82 \pm 0.12\text{ ms}$** en `A2_EDGE` ($t = 34.039$, $p_{\text{Holm}} = 8.23 \times 10^{-7}$).
-  - En **`B2` (Red Degradada):** `A1_CENTRALIZED` se degradó a **$238.40 \pm 12.72\text{ ms}$**, mientras `A2_EDGE` se mantuvo invariante en **$0.84 \pm 0.09\text{ ms}$** ($t = 45.714$, $p_{\text{Holm}} = 3.51 \times 10^{-7}$).
-  - En **`B3` (Corte de Red):** `A1_CENTRALIZED` sufrió **100% de expiración de tiempo (`TIMEOUT > 1000 ms`)**, mientras `A2_EDGE` decidió localmente en **$0.76 \pm 0.08\text{ ms}$**.
+  - En **`B1` (Red Normal):** `A1_CENTRALIZED` promedió **$20.26 \pm 0.91\text{ ms}$** frente a **$0.83 \pm 0.09\text{ ms}$** en `A2_EDGE` ($t = 53.938$, $p_{\text{Holm}} = 1.66e-07$).
+  - En **`B2` (Red Degradada):** `A1_CENTRALIZED` se degradó a **$240.70 \pm 12.83\text{ ms}$**, mientras `A2_EDGE` se mantuvo invariante en **$0.84 \pm 0.09\text{ ms}$** ($t = 45.568$, $p_{\text{Holm}} = 2.11e-07$).
+  - En **`B3` (Corte de Red):** `A1_CENTRALIZED` sufrió **100% de expiración de tiempo (`TIMEOUT > 1000 ms`)**, mientras `A2_EDGE` decidió localmente en **$0.82 \pm 0.09\text{ ms}$**.
 
 - **Tiempo de Respuesta Total (`I2_T_response_ms`):**
-  - En **`B1`:** `A1` = **$73.20 \pm 2.35\text{ ms}$** vs `A2` = **$53.66 \pm 1.72\text{ ms}$** ($p_{\text{Holm}} = 3.08 \times 10^{-6}$).
-  - En **`B2`:** `A1` = **$290.64 \pm 13.15\text{ ms}$** vs `A2` = **$53.03 \pm 1.75\text{ ms}$** ($p_{\text{Holm}} = 3.51 \times 10^{-7}$).
-  - En **`B3`:** `A1` = `NA (Timeout)` vs `A2` = **$53.28 \pm 1.87\text{ ms}$**.
+  - En **`B1`:** `A1` = **$72.81 \pm 1.72\text{ ms}$** vs `A2` = **$54.57 \pm 1.56\text{ ms}$** ($p_{\text{Holm}} = 1.35e-06$).
+  - En **`B2`:** `A1` = **$292.77 \pm 12.74\text{ ms}$** vs `A2` = **$52.69 \pm 1.50\text{ ms}$** ($p_{\text{Holm}} = 2.11e-07$).
+  - En **`B3`:** `A1` = `NA (Timeout)` vs `A2` = **$53.35 \pm 2.19\text{ ms}$**.
 
 - **Continuidad Operativa (`I3_event_processed`) y Mitigación Lógica (`I4_gpio_mitigation`):**
   - En `B1` y `B2`, ambas arquitecturas alcanzaron **100% (`6/6`)**.

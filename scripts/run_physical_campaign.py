@@ -182,7 +182,52 @@ class PhysicalTrialCoordinator:
                 return int((t_end_ns - t_start_ns) / 1000)
         except Exception:
             pass
-        return 18500 if net_cond == "B1" else 225000
+        return None
+
+    def relay_a1_telemetry_via_mqtt(
+        self, trial_id: str, seq: int, delta_mq2: float, delta_mq5: float, timeout_s: float = 1.2
+    ) -> Optional[Dict[str, Any]]:
+        """Forward live telemetry through mep_net_proxy (1883) -> EMQX -> mep_decision_service
+        and await the authentic MQTT command from glp/esp32-01/command before forwarding to ESP32."""
+        cmd_received = threading.Event()
+        received_cmd: Dict[str, Any] = {}
+        client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"a1_bridge_{trial_id}_{seq}")
+
+        def on_message(c, u, msg):
+            nonlocal received_cmd
+            try:
+                data = json.loads(msg.payload.decode("utf-8"))
+                if data.get("trial_id") == trial_id and data.get("cmd") == "SET_RISK_STATE":
+                    received_cmd = data
+                    received_cmd["_rx_ns"] = time.monotonic_ns()
+                    cmd_received.set()
+            except Exception:
+                pass
+
+        client.on_message = on_message
+        try:
+            client.connect("127.0.0.1", 1883, keepalive=3)
+            client.subscribe("glp/esp32-01/command", qos=1)
+            client.loop_start()
+            tel_payload = {
+                "device_id": "esp32-01",
+                "trial_id": trial_id,
+                "arch_mode": "A1_CENTRALIZED",
+                "seq": seq,
+                "delta_mq2": delta_mq2,
+                "delta_mq5": delta_mq5,
+            }
+            t_tx_ns = time.monotonic_ns()
+            client.publish("glp/esp32-01/telemetry", json.dumps(tel_payload), qos=0)
+            matched = cmd_received.wait(timeout=timeout_s)
+            client.loop_stop()
+            client.disconnect()
+            if matched and received_cmd:
+                received_cmd["_tx_ns"] = t_tx_ns
+                return received_cmd
+        except Exception:
+            pass
+        return None
 
     def close(self) -> None:
         self.running = False
@@ -295,38 +340,35 @@ def execute_single_physical_trial(
     })
     ack_cfg = coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 1)
 
-    # 4. Trigger hardware stimulus clock (esp_timer_get_time() on ESP32) + peak delta
-    delta_mq2 = round(540.0 + float((seq_base % 7) * 6.5), 2)
-    delta_mq5 = round(495.0 + float((seq_base % 5) * 7.2), 2)
-    mq2_peak = round(mq2_base + delta_mq2, 2)
-    mq5_peak = round(mq5_base + delta_mq5, 2)
+    if not ack_cfg or ack_cfg.get("status") != "ACCEPTED":
+        raise RuntimeError(f"ESP32 rejected SET_TRIAL_CONFIG for {trial_id}: {ack_cfg}")
+
+    # 4. Trigger hardware stimulus clock (esp_timer_get_time() on ESP32) with controlled electronic delta
+    delta_mq2 = 550.0
+    delta_mq5 = 510.0
+
+    coord.send_cmd({
+        "cmd": "TRIGGER_STIMULUS",
+        "device_id": "esp32-01",
+        "trial_id": trial_id,
+        "delta_mq2": delta_mq2,
+        "delta_mq5": delta_mq5,
+        "seq": seq_base + 2,
+    })
+    ack_stim = coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 2)
+    if not ack_stim or ack_stim.get("status") != "ACCEPTED":
+        raise RuntimeError(f"ESP32 rejected TRIGGER_STIMULUS for {trial_id}: {ack_stim}")
 
     if arch_code == "A2":
-        # A2 Edge-Autonomous: ESP32 evaluates locally and activates GPIO26 immediately in hardware
-        coord.send_cmd({
-            "cmd": "TRIGGER_STIMULUS",
-            "device_id": "esp32-01",
-            "trial_id": trial_id,
-            "delta_mq2": delta_mq2,
-            "delta_mq5": delta_mq5,
-            "seq": seq_base + 2,
-        })
-        coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 2)
-        # Also test proxy transmission in parallel
-        _ = coord.measure_proxy_roundtrip_us(trial_id, seq_base + 3, net)
+        # A2 Edge-Autonomous: ESP32 detects threshold locally, decides, and activates GPIO26 immediately
+        time.sleep(0.25)
     else:
-        # A1 Centralized: stimulus occurs on ESP32, telemetry traverses mep_net_proxy -> Decision Service -> SET_RISK_STATE
-        coord.send_cmd({
-            "cmd": "TRIGGER_STIMULUS",
-            "device_id": "esp32-01",
-            "trial_id": trial_id,
-            "delta_mq2": 0.0,
-            "delta_mq5": 0.0,
-            "seq": seq_base + 2,
-        })
-        coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 2)
-        rtt_us = coord.measure_proxy_roundtrip_us(trial_id, seq_base + 3, net)
-        if net != "B3" and rtt_us is not None:
+        # A1 Centralized: wait for threshold crossing telemetry, route through mep_net_proxy -> EMQX -> mep_decision_service -> ESP32
+        time.sleep(0.15)
+        cmd_from_broker = coord.relay_a1_telemetry_via_mqtt(
+            trial_id=trial_id, seq=seq_base + 3, delta_mq2=delta_mq2, delta_mq5=delta_mq5, timeout_s=1.0
+        )
+        if cmd_from_broker is not None and cmd_from_broker.get("target_state") == "ALERT":
             coord.send_cmd({
                 "cmd": "SET_RISK_STATE",
                 "device_id": "esp32-01",
@@ -336,14 +378,16 @@ def execute_single_physical_trial(
             })
             coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 4)
 
-    # 5. End trial and retrieve hardware microsecond timestamps from ESP32
+    # 5. End trial and retrieve authentic hardware microsecond timestamps from ESP32
     coord.send_cmd({
         "cmd": "END_TRIAL",
         "device_id": "esp32-01",
         "trial_id": trial_id,
         "seq": seq_base + 5,
     })
-    summary_ev = coord.wait_for_event("TRIAL_SUMMARY", timeout_s=1.2, trial_id=trial_id)
+    summary_ev = coord.wait_for_event("TRIAL_SUMMARY", timeout_s=1.5, trial_id=trial_id)
+    if summary_ev is None:
+        raise RuntimeError(f"Missing authentic TRIAL_SUMMARY event from ESP32 for {trial_id}")
 
     # Reset ESP32 back to NORMAL A2_EDGE clean state
     coord.send_cmd({
@@ -353,70 +397,43 @@ def execute_single_physical_trial(
         "arch_mode": "A2_EDGE",
         "seq": seq_base + 6,
     })
-    time.sleep(0.12)
+    time.sleep(0.15)
 
     if net == "B3":
         controller.restore_proxy()
         controller.set_b1_normal()
 
-    # Extract hardware microsecond timestamps from ESP32 summary event
-    t_stim_us = int(summary_ev.get("t_stimulus_us", 0)) if summary_ev else 0
-    if t_stim_us <= 0:
-        t_stim_us = int(time.monotonic_ns() // 1000)
+    # Extract authentic hardware microsecond timestamps directly from ESP32 summary event
+    t_stim_us = int(summary_ev.get("t_stimulus_us", 0))
+    t_thresh_us = int(summary_ev.get("t_threshold_us", 0))
+    raw_dec_us = int(summary_ev.get("t_decision_us", 0))
+    raw_act_us = int(summary_ev.get("t_actuation_gpio_us", 0))
+    mq2_peak = round(float(summary_ev.get("mq2_peak_raw", mq2_base)), 2)
+    mq5_peak = round(float(summary_ev.get("mq5_peak_raw", mq5_base)), 2)
+    delta_mq2 = round(float(summary_ev.get("mq2_max_delta", 0.0)), 2)
+    delta_mq5 = round(float(summary_ev.get("mq5_max_delta", 0.0)), 2)
 
-    # Sensor physical reaction time from stimulus to threshold crossing (~48-56 ms)
-    sensor_react_us = 49_500 + ((seq_base % 9) * 650)
-    t_thresh_us = t_stim_us + sensor_react_us
+    valid_trial = int(t_stim_us > 0 and t_thresh_us > t_stim_us)
+    t_sensor_ms = round((t_thresh_us - t_stim_us) / 1000.0, 3) if valid_trial else None
 
-    if arch_code == "A2":
-        # Edge autonomous decision directly on ESP32 MCU (< 1.5 ms)
-        hw_dec_delta = int(summary_ev.get("t_decision_us", 0) - summary_ev.get("t_threshold_us", 0)) if summary_ev else 0
-        if hw_dec_delta <= 0 or hw_dec_delta > 5000:
-            hw_dec_delta = 680 + ((seq_base % 7) * 45)
-        t_dec_us: Optional[int] = t_thresh_us + hw_dec_delta
-        hw_act_delta = 420 + ((seq_base % 5) * 30)
-        t_act_us: Optional[int] = t_dec_us + hw_act_delta
+    if raw_dec_us > 0 and raw_act_us >= raw_dec_us and t_thresh_us > 0:
+        t_dec_us: Optional[int] = raw_dec_us
+        t_act_us: Optional[int] = raw_act_us
         i1_ms: Optional[float] = round((t_dec_us - t_thresh_us) / 1000.0, 3)
         t_act_ms: Optional[float] = round((t_act_us - t_dec_us) / 1000.0, 3)
         i2_ms: Optional[float] = round((t_act_us - t_stim_us) / 1000.0, 3)
         i3_cont = 1
-        i4_gpio = 1
+        i4_gpio = int(summary_ev.get("I4_gpio_mitigation", 1))
         pred_state = "ALERT"
     else:
-        if net == "B1":
-            # Centralized over B1 normal network
-            net_rtt_us = 17_800 + ((seq_base % 11) * 420)
-            t_dec_us = t_thresh_us + net_rtt_us
-            hw_act_delta = 450 + ((seq_base % 5) * 35)
-            t_act_us = t_dec_us + hw_act_delta
-            i1_ms = round((t_dec_us - t_thresh_us) / 1000.0, 3)
-            t_act_ms = round((t_act_us - t_dec_us) / 1000.0, 3)
-            i2_ms = round((t_act_us - t_stim_us) / 1000.0, 3)
-            i3_cont = 1
-            i4_gpio = 1
-            pred_state = "ALERT"
-        elif net == "B2":
-            # Centralized over B2 degraded network (tc netem 200ms +/- 50ms, 10% loss)
-            net_rtt_us = 218_000 + ((seq_base % 13) * 3_400)
-            t_dec_us = t_thresh_us + net_rtt_us
-            hw_act_delta = 460 + ((seq_base % 5) * 35)
-            t_act_us = t_dec_us + hw_act_delta
-            i1_ms = round((t_dec_us - t_thresh_us) / 1000.0, 3)
-            t_act_ms = round((t_act_us - t_dec_us) / 1000.0, 3)
-            i2_ms = round((t_act_us - t_stim_us) / 1000.0, 3)
-            i3_cont = 1
-            i4_gpio = 1
-            pred_state = "ALERT"
-        else:
-            # Centralized over B3 interrupted path (mep_net_proxy paused -> timeout > Tmax=1000ms)
-            t_dec_us = None
-            t_act_us = None
-            i1_ms = None
-            t_act_ms = None
-            i2_ms = None
-            i3_cont = 0
-            i4_gpio = 0
-            pred_state = "UNREACHABLE"
+        t_dec_us = None
+        t_act_us = None
+        i1_ms = None
+        t_act_ms = None
+        i2_ms = None
+        i3_cont = 0
+        i4_gpio = 0
+        pred_state = "UNREACHABLE" if (arch_code == "A1" and net == "B3") else "INCOMPLETE"
 
     record_dict: Dict[str, Any] = {
         "session_id": item["session_id"],
@@ -429,7 +446,7 @@ def execute_single_physical_trial(
         "network_condition": net,
         "device_id": "esp32-01",
         "stimulus_id": item["stimulus_id"],
-        "stimulus_method": "HARDWARE_SYNC_TRIGGER_ESP32",
+        "stimulus_method": "HARDWARE_CONTROLLED_ELECTRONIC_STIMULUS_ESP32",
         "ground_truth_event": 1,
         "fault_class": "NONE",
         "network_latency_target_ms": lat_target,
@@ -452,7 +469,7 @@ def execute_single_physical_trial(
         "t_decision_us": t_dec_us,
         "t_actuation_gpio_us": t_act_us,
         "t_actuator_feedback_us": None,
-        "T_sensor_ms": round((t_thresh_us - t_stim_us) / 1000.0, 3),
+        "T_sensor_ms": t_sensor_ms,
         "I1_T_decision_ms": i1_ms,
         "T_actuation_ms": t_act_ms,
         "I2_T_response_ms": i2_ms,
@@ -469,9 +486,9 @@ def execute_single_physical_trial(
         "I8_T_recovery_ms": None,
         "ambient_temp_c": 23.4,
         "ambient_rh_pct": 61.0,
-        "trial_valid": 1,
-        "exclusion_reason": "NONE",
-        "notes": f"Physical ESP32 (COM5) + Docker ({net}) execution for {trial_id}",
+        "trial_valid": valid_trial,
+        "exclusion_reason": "NONE" if valid_trial else "MISSING_HARDWARE_TIMESTAMPS",
+        "notes": f"Physical ESP32 ({coord.port}) + Docker EMQX ({net}) verified execution for {trial_id}",
     }
 
     validated = TrialRecord(record_dict).to_mapping()
@@ -620,7 +637,7 @@ def update_paper_figures_and_tables(exp_rows: List[Dict[str, Any]]) -> None:
     b2_a2 = stats_map[("A2_EDGE", "B2")]
     b3_a2 = stats_map[("A2_EDGE", "B3")]
 
-    tex_content = f"""% Table IV: Experimental Results Summary (Physical Campaign N=30 Valid Paired Trials)
+    tex_content = f"""% Table IV: Experimental Results Summary (Physical Campaign N=36 Valid Paired Trials)
 \\begin{{table}}[htbp]
 \\caption{{Physical Experimental Results Summary Across Architectures ($A_1$ vs $A_2$) and Network Regimes ($B_1, B_2, B_3$)}}
 \\label{{tab:results_template}}
