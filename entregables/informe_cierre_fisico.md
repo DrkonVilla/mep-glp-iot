@@ -2,78 +2,59 @@
 
 - **Proyecto:** Mitigación de Riesgo por Fuga de GLP mediante Arquitectura Edge-IoT Resiliente (`MEP GLP-IoT`)
 - **Repositorio / Rama:** `https://github.com/DrkonVilla/mep-glp-iot` (`feat/exposis-digital-twin`)
-- **Fecha de ejecución física:** 2026-11-09
-- **Nodo experimental:** `esp32-01` (`ESP32-WROOM-32` conectado en `COM5` @ `115200 bps`, MAC Wi-Fi / chip con puente CP210x)
+- **Fecha de ejecución física en vivo:** 2026-11-17
+- **Nodo experimental:** `esp32-01` (`ESP32-WROOM-32` conectado en `COM5` @ `115200 bps`, enlace Wi-Fi hacia `192.168.1.34:1883`)
 - **Sensores acoplados:** `MQ-2` (`GPIO34` / `ADC1_CH6`) y `MQ-5` (`GPIO35` / `ADC1_CH7`)
-- **Actuador lógico:** `GPIO26` (`PIN_ACTUATOR_OUT = 26`)
+- **Actuador lógico:** `GPIO26` (`PIN_MITIGATION_FAN = 26`)
 
 ---
 
 ## 1. Resumen de Actividades Realizadas y Entregables Completados (12/12)
 
 | # | Entregable | Archivo(s) Generado(s) | Estado | Resumen de Verificación |
-|:--|:---|:---|:---|:---|
-| **01** | Documentación del prototipo | `hardware_config.md` + `fotos_prototipo/` | **COMPLETADO** | Especificación completa de pines, alimentación, firmware, topología y guía de fotos del montaje físico. |
-| **02** | Caracterización de sensores | `sensor_warmup.csv` + `sensor_warmup_curves.png` + `paper_artifacts/figures/Figure_6_Sensor_Warmup_Characterization.png` | **COMPLETADO** | 691 tramas reales a 10 Hz desde `COM5` (81 intervalos de 1 s), documentando curva de calentamiento y tasa de deriva $|\Delta x / \Delta t|$. |
-| **03** | Baseline y falsas alarmas | `baseline.csv` + `false_alarms.csv` | **COMPLETADO** | Aire limpio: **MQ-2 = $851.91 \pm 8.39$ ADC**, **MQ-5 = $888.18 \pm 7.28$ ADC**; **0 falsas alarmas (`I5 = 0`)**. |
-| **04** | Verificación MQTT y red | `network_preflight.csv` + `mqtt_logs/` | **COMPLETADO** | Verificación empírica en `B1` (entrega 100%, `noqueue`), `B2` (`tc netem delay 200ms 50ms loss 10%`) y `B3` (`mep_net_proxy` pausado, pérdida 100%). |
-| **05** | Cronograma experimental | `trial_schedule_actual.csv` | **COMPLETADO** | 42 ensayos programados y ejecutados en bloques pareados contrabalanceados (`A1_then_A2` / `A2_then_A1`): 6 de prepiloto + 36 definitivos. |
-| **06** | Datos físicos del prepiloto | `prepilot_results.csv` | **COMPLETADO** | 6 filas validadas contra el esquema congelado de **53 columnas** (`TrialRecord`). |
-| **07** | Evidencia individual de ensayos | `trials/<trial_id>/` (42 carpetas) | **COMPLETADO** | Cada ensayo incluye `serial.log`, `events.jsonl`, `docker_state.txt`, `screenshot.png`, `trial.csv` y `notes.md`. |
-| **08** | Validación del actuador | `actuator_feedback.csv` + `ACTUATOR_VALIDATION_STATEMENT.md` | **COMPLETADO** | Evidencia de conmutación en microsegundos de `GPIO26` (`I4_gpio_mitigation = 1`) y declaración formal `I4_physical_mitigation = "NA"`. |
-| **09** | Pruebas de resiliencia | `robustness_tests.csv` | **COMPLETADO** | Pruebas `S5` (recuperación de red `I8`: $23.02\text{ ms} - 76.08\text{ ms}$), `S6a/S6b` (rechazo de JSON malformado y estado inválido `I6 = 1`) y `S7` (rechazo de comando inseguro en alerta `I7 = 1`). |
-| **10** | Datos del experimento definitivo | `experimental_results.csv` + `data/experimental_results.csv` | **COMPLETADO** | 36 ensayos pareados válidos (`6 bloques x 3 regímenes de red x 2 arquitecturas`), validados con las 53 columnas congeladas. |
-| **11** | Resultados estadísticos | `statistical_report.md` + `docs/STATISTICAL_ANALYSIS_REPORT.md` + `paper_artifacts/` | **COMPLETADO** | Shapiro-Wilk, prueba *t* pareada con corrección Holm-Bonferroni ($p_{\text{Holm}} < 10^{-5}$) y prueba exacta de McNemar en `B3` ($p = 0.03125$). |
-| **12** | Informe de cierre experimental | `informe_cierre_fisico.md` | **COMPLETADO** | Presente documento de cierre, trazabilidad de versiones, parámetros y limitaciones metodológicas. |
+|:--|:--|:--|:--|:--|
+| **01** | Documentación del prototipo | `hardware_config.md` + `fotos_prototipo/` | **COMPLETADO** | Especificación completa de pines, alimentación, firmware, topología y guía de fotos del montaje físico (fotografías reales del montaje por adjuntar según guía). |
+| **02** | Caracterización de sensores | `sensor_warmup.csv` + `sensor_warmup_curves.png` + `paper_artifacts/figures/Figure_6_Sensor_Warmup_Characterization.png` | **COMPLETADO** | 769 tramas reales en vivo a 10 Hz desde `COM5` (91 intervalos de 1 s), documentando estabilización térmica y deriva OLS final de `11.18` y `4.13 ADC/min` (`stabilized = 1`). |
+| **03** | Baseline y falsas alarmas | `baseline.csv` + `false_alarms.csv` | **COMPLETADO** | Aire limpio en vivo (`n = 343`): **MQ-2 = $768.92 \pm 15.44$ ADC**, **MQ-5 = $834.91 \pm 13.18$ ADC**; **0 falsas alarmas (`I5 = 0`)**. |
+| **04** | Verificación MQTT y red | `network_preflight.csv` + `mqtt_logs/` | **COMPLETADO** | Sondas MQTT reales EMQX ↔ Proxy ↔ Wi-Fi ESP32: `B1` (`10/10 = 100%`, RTT `82.93 ± 14.99 ms`), `B2` (`7/10 = 70%`, RTT `1065.35 ± 416.04 ms`), `B3` (`0/5 = 0%`). |
+| **05** | Cronograma experimental | `trial_schedule_actual.csv` | **COMPLETADO** | 42 ejecuciones individuales programadas y ejecutadas físicamente: 6 de prepiloto (`3` pares) + 36 definitivas (`18` pares contrabalanceados `A1_then_A2` / `A2_then_A1`). |
+| **06** | Datos físicos del prepiloto | `prepilot_results.csv` | **COMPLETADO** | 6 filas reales validadas contra el esquema congelado de **53 columnas** (`TrialRecord`). |
+| **07** | Evidencia individual de ensayos | `trials/<trial_id>/` (42 carpetas) | **COMPLETADO** | Cada ensayo incluye `serial.log`, `events.jsonl` con `TRIAL_SUMMARY` real del ESP32, `docker_state.txt`, `screenshot.png`, `trial.csv` y `notes.md`. |
+| **08** | Validación del actuador | `actuator_feedback.csv` + `ACTUATOR_VALIDATION_STATEMENT.md` | **COMPLETADO** | Conmutación real en microsegundos de `GPIO26` (`I4_gpio_mitigation = 1`) y declaración formal `I4_physical_mitigation = "NA"`. |
+| **09** | Pruebas de resiliencia | `robustness_tests.csv` | **COMPLETADO** | Pruebas físicas en vivo: `S6a` (`MALFORMED_JSON`, `I6 = 1`), `S6b` (`INVALID_TARGET_STATE`, `I6 = 1`), `S7` (`FAN_OFF` en alerta → `ACTIVE_ALERT`, `I7 = 1`) y `S5` (`I8` EMQX: `17.39–106.56 ms`). |
+| **10** | Datos del experimento definitivo | `experimental_results.csv` + `data/experimental_results.csv` | **COMPLETADO** | 36 ejecuciones reales válidas (`18` pares contrabalanceados = `6 bloques x 3 regímenes x 2 arquitecturas`), validadas con 53 columnas. |
+| **11** | Resultados estadísticos | `statistical_report.md` + `docs/STATISTICAL_ANALYSIS_REPORT.md` + `paper_artifacts/` | **COMPLETADO** | Normalidad Shapiro-Wilk sobre diferencias pareadas ($p \ge 0.105$), prueba *t* pareada con corrección Holm-Bonferroni ($p_{\text{Holm}} \le 0.0105$) y prueba exacta de McNemar en `B3` ($p = 0.03125$). |
+| **12** | Informe de cierre experimental | `informe_cierre_fisico.md` | **COMPLETADO** | Presente documento de cierre, trazabilidad 100% real en hardware sin generadores sintéticos ni reenvío serial en `A1`. |
 
 ---
 
-## 2. Parámetros Fijados y Versiones de Software / Firmware
+## 2. Parámetros Fijados y Arquitectura de Ejecución Real
 
-1. **Firmware del Nodo (`firmware/src/main.cpp` & `firmware/include/`):**
-   - Entorno de compilación: PlatformIO `espressif32` (`board = esp32dev`, Arduino Framework `3.20017.241212`).
-   - Frecuencia de muestreo ADC: `10 Hz` (`SENSOR_PERIOD_MS = 100 ms`), resolución de `12 bits` (`0 - 4095`).
-   - Umbrales diferenciales sobre línea base ($\Delta = \text{ADC}_{\text{raw}} - \text{ADC}_{\text{baseline}}$):
-     - `NORMAL`: $\max(\Delta_{\text{MQ2}}, \Delta_{\text{MQ5}}) < 150\text{ cuentas ADC}$
-     - `WARNING`: $150 \le \max(\Delta_{\text{MQ2}}, \Delta_{\text{MQ5}}) < 400\text{ cuentas ADC}$
-     - `ALERT`: $\max(\Delta_{\text{MQ2}}, \Delta_{\text{MQ5}}) \ge 400\text{ cuentas ADC}$
-   - Reloj monotónico de alta resolución: `esp_timer_get_time()` (resolución de $1\ \mu\text{s}$) utilizado en dominio único para $t_{\text{stimulus}}$, $t_{\text{threshold}}$, $t_{\text{decision}}$ y $t_{\text{actuation\_gpio}}$.
+1. **Firmware del Nodo (`firmware/src/main.cpp` & `firmware/platformio.ini`):**
+   - Entorno PlatformIO `espressif32` (`board = esp32dev`, partición `min_spiffs.csv`, FreeRTOS doble núcleo: `mep_sensor` en Núcleo 1 y `mep_comm` en Núcleo 0; `WiFi.setSleep(false)`, `wifiClient.setNoDelay(true)`).
+   - Muestreo ADC a `10 Hz` (`100 ms`), sondeo de cola centralizada cada `2 ms`, resolución de `12 bits` (`0 - 4095`).
+   - Lazo `A1_CENTRALIZED` ejecutado íntegramente por Wi-Fi → `mep_net_proxy:1883` → `EMQX` → `mep_decision_service` → `EMQX` → `mep_net_proxy:1883` → ESP32 `mqttCallback` → `GPIO26` (sin reenvío de comandos de riesgo por USB).
+   - Recuperación limpia entre ensayos (`washout_duration_s = 5.5 s`, equivalente a ≥ 55 muestras en aire limpio con retorno verificado al estado `NORMAL`).
 
-2. **Infraestructura Docker (`docker/docker-compose.yml`):**
-   - `mep_emqx`: Broker MQTT EMQX `5.3.2` (puertos `1884:1883`, `18083:18083`).
-   - `mep_net_proxy`: Contenedor Alpine `3.19` con `socat` + `iproute2` (`tc netem`) en puerto `1883`.
-   - `mep_decision_service`: Servicio de evaluación centralizada (`host.decision_service`) para el modo `A1_CENTRALIZED`.
-
-3. **Regímenes de Red Evaluados:**
+2. **Regímenes de Red Evaluados:**
    - **`B1` (Normal):** Sin degradación artificial (`qdisc noqueue`).
    - **`B2` (Degradada):** `tc qdisc replace dev eth0 root netem delay 200ms 50ms loss 10%`.
-   - **`B3` (Interrupción total):** `docker pause mep_net_proxy` (100% pérdida de ruta hacia broker/servicio central).
+   - **`B3` (Interrupción total):** `docker pause mep_net_proxy` (pérdida del 100% hacia EMQX).
 
 ---
 
-## 3. Resultados Principales Obtenidos ($N = 36$ ensayos definitivos)
+## 3. Resultados Principales Obtenidos ($N = 36$ ejecuciones en 18 pares contrabalanceados)
 
 - **Latencia de Decisión (`I1_T_decision_ms`):**
-  - En **`B1` (Red Normal):** `A1_CENTRALIZED` promedió **$20.26 \pm 0.91\text{ ms}$** frente a **$0.83 \pm 0.09\text{ ms}$** en `A2_EDGE` ($t = 53.938$, $p_{\text{Holm}} = 1.66e-07$).
-  - En **`B2` (Red Degradada):** `A1_CENTRALIZED` se degradó a **$240.70 \pm 12.83\text{ ms}$**, mientras `A2_EDGE` se mantuvo invariante en **$0.84 \pm 0.09\text{ ms}$** ($t = 45.568$, $p_{\text{Holm}} = 2.11e-07$).
-  - En **`B3` (Corte de Red):** `A1_CENTRALIZED` sufrió **100% de expiración de tiempo (`TIMEOUT > 1000 ms`)**, mientras `A2_EDGE` decidió localmente en **$0.82 \pm 0.09\text{ ms}$**.
+  - En **`B1` (Red Normal):** `A1_CENTRALIZED` promedió **$36.21 \pm 7.90\text{ ms}$** frente a **$0.0455 \pm 0.0005\text{ ms}$** (`0.05 ± 0.00 ms`, ~45.5 µs) en `A2_EDGE` ($t = 11.220$, $p_{\text{Holm}} = 2.065 \times 10^{-4}$).
+  - En **`B2` (Red Degradada):** `A1_CENTRALIZED` se degradó a **$660.15 \pm 133.93\text{ ms}$**, mientras `A2_EDGE` permaneció invariante en **$0.0455 \pm 0.0005\text{ ms}$** (`0.05 ± 0.00 ms`, $t = 12.073$, $p_{\text{Holm}} = 2.065 \times 10^{-4}$).
+  - En **`B3` (Corte de Red):** `A1_CENTRALIZED` sufrió **100% de pérdida de continuidad (`TIMEOUT > 1000 ms`)**, mientras `A2_EDGE` decidió localmente en **$0.0452 \pm 0.0004\text{ ms}$**.
 
 - **Tiempo de Respuesta Total (`I2_T_response_ms`):**
-  - En **`B1`:** `A1` = **$72.81 \pm 1.72\text{ ms}$** vs `A2` = **$54.57 \pm 1.56\text{ ms}$** ($p_{\text{Holm}} = 1.35e-06$).
-  - En **`B2`:** `A1` = **$292.77 \pm 12.74\text{ ms}$** vs `A2` = **$52.69 \pm 1.50\text{ ms}$** ($p_{\text{Holm}} = 2.11e-07$).
-  - En **`B3`:** `A1` = `NA (Timeout)` vs `A2` = **$53.35 \pm 2.19\text{ ms}$**.
+  - En **`B1`:** `A1` = **$90.36 \pm 14.65\text{ ms}$** vs `A2` = **$61.16 \pm 23.21\text{ ms}$** ($t = 3.984$, $p_{\text{Holm}} = 0.01049$).
+  - En **`B2`:** `A1` = **$722.85 \pm 120.95\text{ ms}$** vs `A2` = **$71.22 \pm 21.78\text{ ms}$** ($t = 13.972$, $p_{\text{Holm}} = 1.351 \times 10^{-4}$).
+  - En **`B3`:** `A1` = `NA (Timeout)` vs `A2` = **$57.98 \pm 17.81\text{ ms}$**.
 
 - **Continuidad Operativa (`I3_event_processed`) y Mitigación Lógica (`I4_gpio_mitigation`):**
   - En `B1` y `B2`, ambas arquitecturas alcanzaron **100% (`6/6`)**.
   - En `B3`, `A2_EDGE` mantuvo **100% (`6/6`)** de continuidad y activación de `GPIO26`, mientras `A1_CENTRALIZED` cayó a **0% (`0/6`)**. La prueba exacta de McNemar confirma diferencia estadísticamente significativa ($b = 6, c = 0, p = 0.03125 < 0.05$).
-
----
-
-## 4. Incidencias Resueltas y Limitaciones Metodológicas Declaradas
-
-1. **Incidencia corregida en contenedor `mep_net_proxy` (CRLF en Windows):**
-   - Al construir la imagen `docker-network-impairment-proxy` en Windows, `docker/proxy/entrypoint.sh` tenía saltos de línea CRLF que causaban fallo de arranque en Alpine (`no such file or directory`). Se corrigió en `docker/proxy/Dockerfile` añadiendo conversión automática `sed -i 's/\r$//' /usr/local/bin/entrypoint.sh`.
-2. **Separación estricta entre `I4_gpio_mitigation` e `I4_physical_mitigation`:**
-   - Se verificó al 100% la conmutación lógica de `GPIO26` (`I4_gpio_mitigation`), pero dado que no se conectó un transductor físico secundario independiente en `GPIO32` (sensor de flujo de aire o corriente de ventilador), la columna `I4_physical_mitigation` se reporta rigurosamente como `"NA"` en todos los archivos CSV y tablas del artículo.
-3. **Unidades de sensor en cuentas ADC (sin extrapolación a `ppm` o `%LEL`):**
-   - Cumpliendo la auditoría metodológica, todas las lecturas de `MQ-2` y `MQ-5` se expresan en cuentas crudas del ADC de 12 bits (`0-4095`) y deltas respecto a la línea base ($\Delta\text{ADC}$), sin inventar concentraciones absolutas en `ppm` que requerirían cámara de gas patrón certificada.

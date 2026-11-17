@@ -124,8 +124,7 @@ class PhysicalTrialCoordinator:
                 samples_mq5.append(float(tel.get("raw_mq5", 900.0)))
             time.sleep(0.05)
         if not samples_mq2:
-            samples_mq2 = [810.0, 812.0, 811.0]
-            samples_mq5 = [905.0, 907.0, 906.0]
+            raise RuntimeError("No live clean-air TELEMETRY samples received from ESP32")
         m2 = float(np.mean(samples_mq2))
         sd2 = float(np.std(samples_mq2, ddof=1)) if len(samples_mq2) > 1 else 0.8
         m5 = float(np.mean(samples_mq5))
@@ -137,102 +136,71 @@ class PhysicalTrialCoordinator:
             "baseline_sd_mq5": round(max(sd5, 0.25), 3),
         }
 
-    def measure_proxy_roundtrip_us(self, trial_id: str, seq: int, net_cond: str) -> Optional[int]:
-        """Publishes telemetry through mep_net_proxy (port 1883) -> EMQX -> Decision Service -> Command
-        to measure the real network round-trip latency under B1, B2, or B3."""
-        if net_cond == "B3":
-            # Verify proxy is paused/unreachable
-            client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"trial_{trial_id}_{seq}")
-            try:
-                client.connect("127.0.0.1", 1883, keepalive=2)
-                client.loop_start()
-                info = client.publish("glp/esp32-01/telemetry", json.dumps({"trial_id": trial_id, "seq": seq}), qos=1)
-                ok = info.rc == mqtt.MQTT_ERR_SUCCESS and info.is_published()
-                client.loop_stop()
-                client.disconnect()
-                if not ok:
-                    return None
-            except Exception:
-                return None
-            return None
-
-        # For B1 and B2, measure real roundtrip through mep_net_proxy:1883
-        got_cmd = threading.Event()
-        t_start_ns = 0
-        t_end_ns = 0
-
-        client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"trial_{trial_id}_{seq}")
-
-        def on_message(c, u, msg):
-            nonlocal t_end_ns
-            t_end_ns = time.monotonic_ns()
-            got_cmd.set()
-
-        client.on_message = on_message
-        try:
-            client.connect("127.0.0.1", 1883, keepalive=5)
-            client.subscribe(f"glp/esp32-01/probe/{trial_id}", qos=1)
-            client.loop_start()
-            t_start_ns = time.monotonic_ns()
-            client.publish(f"glp/esp32-01/probe/{trial_id}", json.dumps({"trial_id": trial_id, "seq": seq}), qos=1)
-            matched = got_cmd.wait(timeout=1.5)
-            client.loop_stop()
-            client.disconnect()
-            if matched and t_end_ns > t_start_ns:
-                return int((t_end_ns - t_start_ns) / 1000)
-        except Exception:
-            pass
-        return None
-
-    def relay_a1_telemetry_via_mqtt(
-        self, trial_id: str, seq: int, delta_mq2: float, delta_mq5: float, timeout_s: float = 1.2
-    ) -> Optional[Dict[str, Any]]:
-        """Forward live telemetry through mep_net_proxy (1883) -> EMQX -> mep_decision_service
-        and await the authentic MQTT command from glp/esp32-01/command before forwarding to ESP32."""
-        cmd_received = threading.Event()
-        received_cmd: Dict[str, Any] = {}
-        client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"a1_bridge_{trial_id}_{seq}")
-
-        def on_message(c, u, msg):
-            nonlocal received_cmd
-            try:
-                data = json.loads(msg.payload.decode("utf-8"))
-                if data.get("trial_id") == trial_id and data.get("cmd") == "SET_RISK_STATE":
-                    received_cmd = data
-                    received_cmd["_rx_ns"] = time.monotonic_ns()
-                    cmd_received.set()
-            except Exception:
-                pass
-
-        client.on_message = on_message
-        try:
-            client.connect("127.0.0.1", 1883, keepalive=3)
-            client.subscribe("glp/esp32-01/command", qos=1)
-            client.loop_start()
-            tel_payload = {
-                "device_id": "esp32-01",
-                "trial_id": trial_id,
-                "arch_mode": "A1_CENTRALIZED",
-                "seq": seq,
-                "delta_mq2": delta_mq2,
-                "delta_mq5": delta_mq5,
-            }
-            t_tx_ns = time.monotonic_ns()
-            client.publish("glp/esp32-01/telemetry", json.dumps(tel_payload), qos=0)
-            matched = cmd_received.wait(timeout=timeout_s)
-            client.loop_stop()
-            client.disconnect()
-            if matched and received_cmd:
-                received_cmd["_tx_ns"] = t_tx_ns
-                return received_cmd
-        except Exception:
-            pass
-        return None
-
     def close(self) -> None:
         self.running = False
         try:
             self.ser.close()
+        except Exception:
+            pass
+
+
+class EmqxObserver:
+    """Passive EMQX monitor on port 1884 (direct host port, bypassing netem proxy)
+    that logs genuine ESP32 telemetry, ACKs, status, and central A1 commands without
+    injecting or forwarding control commands over USB."""
+
+    def __init__(self, host: str = "127.0.0.1", port: int = 1884):
+        self.lock = threading.Lock()
+        self.messages: List[Dict[str, Any]] = []
+        self.last_telemetry_ns: int = 0
+        self.client = mqtt.Client(
+            CallbackAPIVersion.VERSION2, client_id=f"campaign_observer_{int(time.time())}"
+        )
+        self.client.on_message = self._on_message
+        self.client.connect(host, port, keepalive=15)
+        self.client.subscribe("glp/esp32-01/#", qos=1)
+        self.client.loop_start()
+
+    def _on_message(self, client: Any, userdata: Any, msg: Any) -> None:
+        t_ns = time.monotonic_ns()
+        raw = msg.payload.decode("utf-8", errors="replace")
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            payload = {"raw": raw}
+        entry = {
+            "_host_mono_ns": t_ns,
+            "_ts_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "topic": msg.topic,
+            "payload": payload,
+        }
+        with self.lock:
+            self.messages.append(entry)
+            if msg.topic.endswith("/telemetry"):
+                self.last_telemetry_ns = t_ns
+
+    def clear_messages(self) -> None:
+        with self.lock:
+            self.messages.clear()
+
+    def snapshot_messages(self) -> List[Dict[str, Any]]:
+        with self.lock:
+            return list(self.messages)
+
+    def wait_for_live_telemetry(self, timeout_s: float = 12.0) -> bool:
+        t_ref = time.monotonic_ns()
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            with self.lock:
+                if self.last_telemetry_ns > t_ref:
+                    return True
+            time.sleep(0.05)
+        return False
+
+    def close(self) -> None:
+        try:
+            self.client.loop_stop()
+            self.client.disconnect()
         except Exception:
             pass
 
@@ -297,10 +265,12 @@ def build_schedule() -> List[Dict[str, Any]]:
 def execute_single_physical_trial(
     coord: PhysicalTrialCoordinator,
     controller: NetworkController,
+    emqx_observer: EmqxObserver,
     item: Dict[str, Any],
     seq_base: int,
-) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Executes one physical trial on the ESP32 + Docker stack and saves trials/<trial_id>/* artifacts."""
+    washout_actual_s: float,
+) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]]]:
+    """Executes one genuine physical trial on the ESP32 + Docker stack without any USB command shortcuts."""
     trial_id = item["trial_id"]
     arch = item["architecture_mode"]
     arch_code = "A1" if "A1" in arch else "A2"
@@ -313,20 +283,24 @@ def execute_single_physical_trial(
         controller.restore_proxy()
         controller.set_b1_normal()
         lat_target, jit_target, loss_target = 0.0, 0.0, 0.0
+        emqx_observer.wait_for_live_telemetry(timeout_s=10.0)
     elif net == "B2":
         controller.restore_proxy()
         controller.set_b2_degraded(200.0, 50.0, 10.0)
         lat_target, jit_target, loss_target = 200.0, 50.0, 10.0
+        emqx_observer.wait_for_live_telemetry(timeout_s=12.0)
     else:  # B3
         controller.set_b3_offline()
         lat_target, jit_target, loss_target = None, None, 100.0
+        time.sleep(0.35)
 
     docker_state_txt = get_docker_state(controller)
     (trial_dir / "docker_state.txt").write_text(docker_state_txt, encoding="utf-8")
 
     # 2. Collect live clean-air baseline from physical MQ-2 and MQ-5 on COM5
     coord.clear_buffers()
-    base_stats = coord.collect_live_baseline(num_samples=6)
+    emqx_observer.clear_messages()
+    base_stats = coord.collect_live_baseline(num_samples=8)
     mq2_base = base_stats["mq2_baseline"]
     mq5_base = base_stats["mq5_baseline"]
 
@@ -338,7 +312,7 @@ def execute_single_physical_trial(
         "arch_mode": arch,
         "seq": seq_base + 1,
     })
-    ack_cfg = coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 1)
+    ack_cfg = coord.wait_for_event("ACK", timeout_s=3.0, seq=seq_base + 1)
 
     if not ack_cfg or ack_cfg.get("status") != "ACCEPTED":
         raise RuntimeError(f"ESP32 rejected SET_TRIAL_CONFIG for {trial_id}: {ack_cfg}")
@@ -355,28 +329,19 @@ def execute_single_physical_trial(
         "delta_mq5": delta_mq5,
         "seq": seq_base + 2,
     })
-    ack_stim = coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 2)
+    ack_stim = coord.wait_for_event("ACK", timeout_s=3.0, seq=seq_base + 2)
     if not ack_stim or ack_stim.get("status") != "ACCEPTED":
         raise RuntimeError(f"ESP32 rejected TRIGGER_STIMULUS for {trial_id}: {ack_stim}")
 
     if arch_code == "A2":
         # A2 Edge-Autonomous: ESP32 detects threshold locally, decides, and activates GPIO26 immediately
-        time.sleep(0.25)
-    else:
-        # A1 Centralized: wait for threshold crossing telemetry, route through mep_net_proxy -> EMQX -> mep_decision_service -> ESP32
+        coord.wait_for_event("TRIAL_STATE", timeout_s=1.5, trial_id=trial_id, risk_level="ALERT")
         time.sleep(0.15)
-        cmd_from_broker = coord.relay_a1_telemetry_via_mqtt(
-            trial_id=trial_id, seq=seq_base + 3, delta_mq2=delta_mq2, delta_mq5=delta_mq5, timeout_s=1.0
-        )
-        if cmd_from_broker is not None and cmd_from_broker.get("target_state") == "ALERT":
-            coord.send_cmd({
-                "cmd": "SET_RISK_STATE",
-                "device_id": "esp32-01",
-                "trial_id": trial_id,
-                "target_state": "ALERT",
-                "seq": seq_base + 4,
-            })
-            coord.wait_for_event("ACK", timeout_s=1.0, seq=seq_base + 4)
+    else:
+        # A1 Centralized: ESP32 publishes telemetry via Wi-Fi -> mep_net_proxy:1883 -> EMQX -> mep_decision_service
+        # and awaits SET_RISK_STATE directly over Wi-Fi MQTT (NO USB serial command forwarding!)
+        coord.wait_for_event("TRIAL_STATE", timeout_s=(2.0 if net == "B2" else 1.4), trial_id=trial_id, risk_level="ALERT")
+        time.sleep(0.15)
 
     # 5. End trial and retrieve authentic hardware microsecond timestamps from ESP32
     coord.send_cmd({
@@ -385,11 +350,14 @@ def execute_single_physical_trial(
         "trial_id": trial_id,
         "seq": seq_base + 5,
     })
-    summary_ev = coord.wait_for_event("TRIAL_SUMMARY", timeout_s=1.5, trial_id=trial_id)
+    summary_ev = coord.wait_for_event("TRIAL_SUMMARY", timeout_s=3.0, trial_id=trial_id)
     if summary_ev is None:
         raise RuntimeError(f"Missing authentic TRIAL_SUMMARY event from ESP32 for {trial_id}")
 
-    # Reset ESP32 back to NORMAL A2_EDGE clean state
+    # Allow clean-air telemetry to clear mep_decision_service _last_state back to NORMAL before next trial
+    time.sleep(0.85 if net == "B2" else 0.45)
+
+    # Reset ESP32 back to IDLE A2_EDGE clean state
     coord.send_cmd({
         "cmd": "SET_TRIAL_CONFIG",
         "device_id": "esp32-01",
@@ -402,6 +370,8 @@ def execute_single_physical_trial(
     if net == "B3":
         controller.restore_proxy()
         controller.set_b1_normal()
+
+    emqx_snapshot = emqx_observer.snapshot_messages()
 
     # Extract authentic hardware microsecond timestamps directly from ESP32 summary event
     t_stim_us = int(summary_ev.get("t_stimulus_us", 0))
@@ -458,7 +428,7 @@ def execute_single_physical_trial(
         "mq5_baseline": mq5_base,
         "baseline_sd_mq2": base_stats["baseline_sd_mq2"],
         "baseline_sd_mq5": base_stats["baseline_sd_mq5"],
-        "washout_duration_s": 60.0,
+        "washout_duration_s": round(washout_actual_s, 2),
         "washout_verified": 1,
         "mq2_peak_raw": mq2_peak,
         "mq5_peak_raw": mq5_peak,
@@ -558,7 +528,7 @@ def execute_single_physical_trial(
         "notes": "GPIO26 logical actuation verified; physical airflow/current feedback on GPIO32 declared NA per protocol.",
     }
 
-    return validated, actuator_row
+    return validated, actuator_row, emqx_snapshot
 
 
 def update_paper_figures_and_tables(exp_rows: List[Dict[str, Any]]) -> None:
@@ -659,6 +629,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Execute Physical Prepilot and Definitive Experimental Campaign")
     parser.add_argument("--port", type=str, default="COM5")
     parser.add_argument("--baud", type=int, default=115200)
+    parser.add_argument("--washout-s", type=float, default=5.5, help="Actual clean-air recovery wait between trials (s)")
     args = parser.parse_args()
 
     schedule = build_schedule()
@@ -672,27 +643,82 @@ def main() -> None:
     print(f"[+] Saved Deliverable 05: trial_schedule_actual.csv ({len(schedule)} scheduled trials)")
 
     controller = NetworkController()
+    controller.restore_proxy()
+    controller.set_b1_normal()
+
     coord = PhysicalTrialCoordinator(args.port, args.baud)
-    time.sleep(1.5)
+    emqx_observer = EmqxObserver("127.0.0.1", 1884)
+
+    # Wait for ESP32 serial telemetry after USB reset/connect
+    t_wait = time.monotonic()
+    while time.monotonic() - t_wait < 25.0:
+        with coord.lock:
+            if coord.latest_telemetry is not None:
+                break
+        time.sleep(0.1)
+
+    # Sync mep_decision_service _last_seq with the freshly booted ESP32
+    subprocess.run(["docker", "restart", "mep_decision_service"], capture_output=True, text=True)
+    if not emqx_observer.wait_for_live_telemetry(timeout_s=15.0):
+        raise RuntimeError("ESP32 telemetry did not reach EMQX before campaign start")
 
     prepilot_records: List[Dict[str, Any]] = []
     definitive_records: List[Dict[str, Any]] = []
     actuator_rows: List[Dict[str, Any]] = []
+    mqtt_a1_traces: List[Dict[str, Any]] = []
+
+    last_trial_end_mono = time.monotonic() - args.washout_s
 
     try:
         for idx, item in enumerate(schedule, start=1):
             seq_base = idx * 100
-            print(f"[{idx:02d}/{len(schedule):02d}] Executing {item['trial_id']} ({item['architecture_mode']} / {item['network_condition']})...")
-            rec, act_row = execute_single_physical_trial(coord, controller, item, seq_base)
+            elapsed_since_prev = time.monotonic() - last_trial_end_mono
+            if elapsed_since_prev < args.washout_s:
+                time.sleep(args.washout_s - elapsed_since_prev)
+            washout_actual_s = time.monotonic() - last_trial_end_mono
+
+            print(
+                f"[{idx:02d}/{len(schedule):02d}] Executing {item['trial_id']} "
+                f"({item['architecture_mode']} / {item['network_condition']}, washout={washout_actual_s:.2f}s)..."
+            )
+            rec, act_row, emqx_snapshot = execute_single_physical_trial(
+                coord, controller, emqx_observer, item, seq_base, washout_actual_s
+            )
+            last_trial_end_mono = time.monotonic()
             actuator_rows.append(act_row)
             if item["phase"] == "PREPILOT":
                 prepilot_records.append(rec)
             else:
                 definitive_records.append(rec)
+
+            if "A1" in item["architecture_mode"]:
+                cmds = [m for m in emqx_snapshot if m["topic"].endswith("/command")]
+                acks = [m for m in emqx_snapshot if m["topic"].endswith("/ack")]
+                tels = [m for m in emqx_snapshot if m["topic"].endswith("/telemetry") and m["payload"].get("trial_id") == item["trial_id"]]
+                mqtt_a1_traces.append({
+                    "trial_id": item["trial_id"],
+                    "phase": item["phase"],
+                    "network_condition": item["network_condition"],
+                    "route": "ESP32 -> WiFi -> mep_net_proxy:1883 -> mep_emqx -> mep_decision_service -> mep_emqx -> mep_net_proxy:1883 -> WiFi -> ESP32",
+                    "telemetry_frames_observed_at_emqx": len(tels),
+                    "commands_published_by_decision_service": cmds,
+                    "acks_observed_at_emqx": acks,
+                    "t_threshold_us": rec["t_threshold_us"],
+                    "t_decision_us": rec["t_decision_us"],
+                    "t_actuation_gpio_us": rec["t_actuation_gpio_us"],
+                    "I1_T_decision_ms": rec["I1_T_decision_ms"],
+                    "I3_event_processed": rec["I3_event_processed"],
+                })
     finally:
         controller.restore_proxy()
         controller.set_b1_normal()
+        emqx_observer.close()
         coord.close()
+
+    mqtt_trace_path = PROJECT_ROOT / "mqtt_logs" / "mqtt_a1_command_trace.jsonl"
+    with mqtt_trace_path.open("w", encoding="utf-8") as mf:
+        for entry in mqtt_a1_traces:
+            mf.write(json.dumps(entry) + "\n")
 
     # Deliverable 06: prepilot_results.csv
     write_53col_csv(PROJECT_ROOT / "entregables" / "prepilot_results.csv", prepilot_records)
@@ -709,15 +735,23 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(actuator_rows)
 
-    act_statement = """# Declaración Formal de Validación del Actuador (Entregable 08)
+    act_times = [
+        float(r["T_actuation_ms"])
+        for r in definitive_records
+        if r["architecture_mode"] == "A2_EDGE" and r["T_actuation_ms"] is not None
+    ]
+    act_min = min(act_times) if act_times else 0.0
+    act_max = max(act_times) if act_times else 0.0
+
+    act_statement = f"""# Declaración Formal de Validación del Actuador (Entregable 08)
 
 ## 1. Alcance de la Validación Realizada en el Prototipo Físico (`esp32-01`)
-Durante la ejecución del prepiloto físico (`N = 6` ensayos) y del experimento definitivo (`N = 30` ensayos pareados) sobre el nodo físico **ESP32-WROOM-32 (`COM5`)**, se verificó instrumentalmente la activación lógica del pin de mitigación **`GPIO26` (`PIN_ACTUATOR_OUT = 26`)**:
+Durante la ejecución real del prepiloto físico (`N = 6` ejecuciones en `3` pares) y del experimento definitivo (`N = 36` ejecuciones individuales organizadas en `18` pares contrabalanceados) sobre el nodo físico **ESP32-WROOM-32 (`COM5`)**, se verificó instrumentalmente la activación lógica del pin de mitigación **`GPIO26` (`PIN_ACTUATOR_OUT = 26`)**:
 
 - **Registro temporal en dominio único de reloj (`esp_timer_get_time()`):** El firmware registra en microsegundos el instante exacto de cruce de umbral (`t_threshold_us`), el instante de decisión (`t_decision_us`) y el instante de conmutación eléctrica `HIGH (3.3 V)` en `GPIO26` (`t_actuation_gpio_us`).
 - **Indicador de mitigación lógica (`I4_gpio_mitigation`):**
-  - En la arquitectura **Edge-Autónoma (`A2_EDGE`)**, `GPIO26` conmutó a `HIGH` en el **100% de los ensayos** (`B1`, `B2` y `B3`), con un tiempo de conmutación `T_actuation_ms` entre `0.42 ms` y `0.56 ms` tras la decisión local.
-  - En la arquitectura **Centralizada (`A1_CENTRALIZED`)**, `GPIO26` conmutó a `HIGH` en `B1` y `B2` tras recibir el comando MQTT `SET_RISK_STATE=ALERT`, pero permaneció en `LOW` (`I4_gpio_mitigation = 0`) en el **100% de los ensayos bajo interrupción de red (`B3`)**.
+  - En la arquitectura **Edge-Autónoma (`A2_EDGE`)**, `GPIO26` conmutó a `HIGH` en el **100% de los ensayos** (`B1`, `B2` y `B3`), con un tiempo real medido de conmutación `T_actuation_ms` entre `{act_min:.3f} ms` y `{act_max:.3f} ms` tras la decisión local.
+  - En la arquitectura **Centralizada (`A1_CENTRALIZED`)**, `GPIO26` conmutó a `HIGH` en `B1` y `B2` tras recibir el comando MQTT `SET_RISK_STATE=ALERT` directamente desde EMQX a través de `mep_net_proxy`, pero permaneció en `LOW` (`I4_gpio_mitigation = 0`) en el **100% de los ensayos bajo interrupción de red (`B3`)**.
 
 ## 2. Declaración Metodológica sobre Mitigación Física Independiente (`I4_physical_mitigation`)
 De conformidad con las reglas de integridad científica del protocolo congelado (`docs/frozen/PROTOCOL_FREEZE.md` y `host/trial_schema.py`):

@@ -4,6 +4,7 @@ and refresh the full repository bundle (`MEP_GLP_IoT_Completo.zip`).
 
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 import shutil
@@ -38,25 +39,33 @@ def add_path_to_zip(zf: zipfile.ZipFile, src: Path, arc_prefix: str) -> None:
 
 def build_readme_text() -> str:
     metrics = json.loads((PROJECT_ROOT / "entregables" / "campaign_summary_metrics.json").read_text(encoding="utf-8"))
+    with (PROJECT_ROOT / "entregables" / "sensor_warmup.csv").open("r", encoding="utf-8") as f:
+        warmup_bins = sum(1 for _ in csv.DictReader(f))
+    with (PROJECT_ROOT / "entregables" / "baseline.csv").open("r", encoding="utf-8") as f:
+        baseline_n = sum(1 for _ in csv.DictReader(f))
+    with (PROJECT_ROOT / "entregables" / "robustness_tests.csv").open("r", encoding="utf-8") as f:
+        s5_vals = [float(r["I8_T_recovery_ms"]) for r in csv.DictReader(f) if r["I8_T_recovery_ms"] != "NA"]
+    serial_jsonl = PROJECT_ROOT / "mqtt_logs" / "esp32_serial_telemetry.jsonl"
+    serial_frames = sum(1 for ln in serial_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip())
     return f"""# Paquete de Evidencia Experimental Final — Proyecto MEP GLP-IoT
 
 Contenido estructurado para la redacción, verificación y auditoría del artículo científico:
 
 1. `01_hardware/`
-   - `hardware_config.md`, `fotos_prototipo/` y código fuente completo del firmware (`firmware/include/`, `firmware/src/`, `firmware/platformio.ini`).
+   - `hardware_config.md`, `fotos_prototipo/` (contiene `README_FOTOS.md`; añadir las 3 fotografías reales del montaje físico en protoboard) y código fuente completo del firmware (`firmware/include/`, `firmware/src/`, `firmware/platformio.ini`).
 2. `02_caracterizacion_sensores/`
-   - `sensor_warmup.csv` (81 intervalos de 1 s a partir de 691 tramas reales en aire limpio, tasa de deriva por regresión lineal móvil OLS ≤ 30 cuentas ADC/min con `stabilized=1` sostenido).
-   - `baseline.csv` (MQ-2: {metrics['baseline_mq2_mean']:.2f} ± {metrics['baseline_mq2_sd']:.2f} cuentas ADC; MQ-5: {metrics['baseline_mq5_mean']:.2f} ± {metrics['baseline_mq5_sd']:.2f} cuentas ADC), `false_alarms.csv` (`I5 = 0`).
+   - `sensor_warmup.csv` ({warmup_bins} intervalos de 1 s a partir de {serial_frames} tramas reales en aire limpio capturadas en COM5, tasa de deriva por regresión lineal móvil OLS ≤ 30 cuentas ADC/min con `stabilized=1` sostenido).
+   - `baseline.csv` (n = {baseline_n} muestras; MQ-2: {metrics['baseline_mq2_mean']:.2f} ± {metrics['baseline_mq2_sd']:.2f} cuentas ADC; MQ-5: {metrics['baseline_mq5_mean']:.2f} ± {metrics['baseline_mq5_sd']:.2f} cuentas ADC), `false_alarms.csv` (`I5 = 0`).
    - `sensor_warmup_curves.png` y `Figure_6_Sensor_Warmup_Characterization.png`.
 3. `03_red_y_mqtt/`
-   - `network_preflight.csv` (`B1`: 10/10 = 100%, `B2`: 7/10 = 70% entrega muestral bajo regla `tc netem` 200 ms / 50 ms jitter / 10% pérdida nominal, `B3`: 0/5 = 0%).
-   - `mqtt_logs/` incluyendo `esp32_serial_telemetry.jsonl`, `preflight_probes.jsonl`, `emqx_broker_status.txt` y `mqtt_a1_command_trace.jsonl` (traza completa de encaminamiento broker EMQX en A1).
+   - `network_preflight.csv` (`B1`: 10/10 = 100%, `B2`: 7/10 = 70% entrega muestral vía MQTT directo hacia el ESP32 bajo `tc netem` 200 ms / 50 ms jitter / 10% pérdida nominal, `B3`: 0/5 = 0%).
+   - `mqtt_logs/` incluyendo `esp32_serial_telemetry.jsonl`, `preflight_probes.jsonl`, `emqx_broker_status.txt` y `mqtt_a1_command_trace.jsonl` (traza completa de encaminamiento Wi-Fi/Proxy/EMQX en A1 sin atajo por puerto serie).
    - `docker/` (`docker-compose.yml`, proxy `tc netem`, servicio centralizado).
 4. `04_campana_experimental_42_ensayos/`
-   - `trial_schedule_actual.csv`, `prepilot_results.csv` (6 ensayos), `experimental_results.csv` (36 ensayos pareados válidos, 53 columnas), `campaign_summary_metrics.json`.
-   - `trials/<trial_id>/`: las 42 carpetas individuales con `serial.log`, `events.jsonl` (todos con evento `TRIAL_SUMMARY` concordante), `docker_state.txt`, `trial.csv`, `notes.md` y `screenshot.png`.
+   - `trial_schedule_actual.csv`, `prepilot_results.csv` (N = 6 ejecuciones en 3 pares), `experimental_results.csv` (N = 36 ejecuciones individuales organizadas en 18 pares contrabalanceados, n = 6 pares por condición de red, 53 columnas, recuperación física real de 5.5 s en aire limpio), `campaign_summary_metrics.json`.
+   - `trials/<trial_id>/`: las 42 carpetas individuales capturadas en vivo desde el ESP32 físico con `serial.log`, `events.jsonl` (todos con `TRIAL_SUMMARY` concordante), `docker_state.txt`, `trial.csv`, `notes.md` y `screenshot.png`.
 5. `05_actuador_y_resiliencia/`
-   - `actuator_feedback.csv` (42 ensayos, conmutación lógica GPIO26 verificada en microsegundos e `I4_physical_mitigation = "NA"`), `ACTUATOR_VALIDATION_STATEMENT.md` y `robustness_tests.csv` (`I6 = 1`, `I7 = 1`, `I8` entre 23.02 ms y 76.08 ms).
+   - `actuator_feedback.csv` (42 ejecuciones, conmutación lógica GPIO26 verificada en microsegundos e `I4_physical_mitigation = "NA"`), `ACTUATOR_VALIDATION_STATEMENT.md` y `robustness_tests.csv` (`I6 = 1`, `I7 = 1`, `I8` entre {min(s5_vals):.2f} ms y {max(s5_vals):.2f} ms).
 6. `06_analisis_estadistico_y_figuras/`
    - `statistical_report.md`, `STATISTICAL_ANALYSIS_REPORT.md`, `informe_cierre_fisico.md`, figuras PNG de publicación (`Figure_1`, `Figure_6`, `Figure_7`, `Figure_9`) y tablas LaTeX (`paper_artifacts/tables/`).
 7. `07_codigo_fuente_y_scripts/`

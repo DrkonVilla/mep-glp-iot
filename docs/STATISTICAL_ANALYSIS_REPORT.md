@@ -6,38 +6,38 @@ Valid trials for analysis (trial_valid=1): 36
 
 |                          |   ('I1_T_decision_ms', 'count') |   ('I1_T_decision_ms', 'mean') |   ('I1_T_decision_ms', 'std') |   ('I1_T_decision_ms', 'median') |   ('I2_T_response_ms', 'count') |   ('I2_T_response_ms', 'mean') |   ('I2_T_response_ms', 'std') |   ('I2_T_response_ms', 'median') |   ('I3_event_processed', 'count') |   ('I3_event_processed', 'mean') |   ('I3_event_processed', 'std') |   ('I3_event_processed', 'median') |   ('I4_gpio_mitigation', 'count') |   ('I4_gpio_mitigation', 'mean') |   ('I4_gpio_mitigation', 'std') |   ('I4_gpio_mitigation', 'median') |
 |:-------------------------|--------------------------------:|-------------------------------:|------------------------------:|---------------------------------:|--------------------------------:|-------------------------------:|------------------------------:|---------------------------------:|----------------------------------:|---------------------------------:|--------------------------------:|-----------------------------------:|----------------------------------:|---------------------------------:|--------------------------------:|-----------------------------------:|
-| ('A1_CENTRALIZED', 'B1') |                               6 |                      20.2608   |                     0.909563  |                          20.2485 |                               6 |                        72.8107 |                       1.71693 |                          72.8155 |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
-| ('A1_CENTRALIZED', 'B2') |                               6 |                     240.703    |                    12.8262    |                         240.922  |                               6 |                       292.765  |                      12.7406  |                         292.538  |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
-| ('A1_CENTRALIZED', 'B3') |                               0 |                     nan        |                   nan         |                         nan      |                               0 |                       nan      |                     nan       |                         nan      |                                 6 |                                0 |                               0 |                                  0 |                                 6 |                                0 |                               0 |                                  0 |
-| ('A2_EDGE', 'B1')        |                               6 |                       0.825167 |                     0.0916088 |                           0.843  |                               6 |                        54.5713 |                       1.55994 |                          54.8725 |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
-| ('A2_EDGE', 'B2')        |                               6 |                       0.839833 |                     0.0869124 |                           0.873  |                               6 |                        52.6868 |                       1.49603 |                          52.7525 |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
-| ('A2_EDGE', 'B3')        |                               6 |                       0.815333 |                     0.0857617 |                           0.777  |                               6 |                        53.3542 |                       2.1921  |                          54.0725 |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
+| ('A1_CENTRALIZED', 'B1') |                               6 |                     36.2115    |                   7.8953      |                          33.175  |                               6 |                        90.361  |                       14.6499 |                          87.6065 |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
+| ('A1_CENTRALIZED', 'B2') |                               6 |                    660.145     |                 133.926       |                         630.579  |                               6 |                       722.849  |                      120.955  |                         674.526  |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
+| ('A1_CENTRALIZED', 'B3') |                               0 |                    nan         |                 nan           |                         nan      |                               0 |                       nan      |                      nan      |                         nan      |                                 6 |                                0 |                               0 |                                  0 |                                 6 |                                0 |                               0 |                                  0 |
+| ('A2_EDGE', 'B1')        |                               6 |                      0.0455    |                   0.000547723 |                           0.0455 |                               6 |                        61.1603 |                       23.2132 |                          53.4145 |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
+| ('A2_EDGE', 'B2')        |                               6 |                      0.0455    |                   0.000547723 |                           0.0455 |                               6 |                        71.2242 |                       21.7793 |                          73.34   |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
+| ('A2_EDGE', 'B3')        |                               6 |                      0.0451667 |                   0.000408248 |                           0.045  |                               6 |                        57.9813 |                       17.8094 |                          55.5915 |                                 6 |                                1 |                               0 |                                  1 |                                 6 |                                1 |                               0 |                                  1 |
 
 ## 2. Normality Assessment (Shapiro-Wilk Test)
 
 | Variable | Condición | N | W Stat | p-valor | Distribución |
 |:---|:---|:---|:---|:---|:---|
-| `I1_T_decision_ms` | A1_CENTRALIZED + B1 | 6 | 0.9670 | 8.7182e-01 | Normal ($p \ge 0.05$) |
-| `I1_T_decision_ms` | A1_CENTRALIZED + B2 | 6 | 0.9459 | 7.0685e-01 | Normal ($p \ge 0.05$) |
+| `I1_T_decision_ms` | A1_CENTRALIZED + B1 | 6 | 0.8290 | 1.0533e-01 | Normal ($p \ge 0.05$) |
+| `I1_T_decision_ms` | A1_CENTRALIZED + B2 | 6 | 0.9393 | 6.5383e-01 | Normal ($p \ge 0.05$) |
 | `I1_T_decision_ms` | A1_CENTRALIZED + B3 | 0 | N/A | N/A | Muestra insuficiente |
-| `I1_T_decision_ms` | A2_EDGE + B1 | 6 | 0.8913 | 3.2492e-01 | Normal ($p \ge 0.05$) |
-| `I1_T_decision_ms` | A2_EDGE + B2 | 6 | 0.8795 | 2.6669e-01 | Normal ($p \ge 0.05$) |
-| `I1_T_decision_ms` | A2_EDGE + B3 | 6 | 0.8290 | 1.0547e-01 | Normal ($p \ge 0.05$) |
-| `I2_T_response_ms` | A1_CENTRALIZED + B1 | 6 | 0.9111 | 4.4362e-01 | Normal ($p \ge 0.05$) |
-| `I2_T_response_ms` | A1_CENTRALIZED + B2 | 6 | 0.9789 | 9.4571e-01 | Normal ($p \ge 0.05$) |
+| `I1_T_decision_ms` | A2_EDGE + B1 | 6 | 0.6827 | 4.0393e-03 | No normal ($p < 0.05$) |
+| `I1_T_decision_ms` | A2_EDGE + B2 | 6 | 0.6827 | 4.0393e-03 | No normal ($p < 0.05$) |
+| `I1_T_decision_ms` | A2_EDGE + B3 | 6 | 0.4961 | 2.0729e-05 | No normal ($p < 0.05$) |
+| `I2_T_response_ms` | A1_CENTRALIZED + B1 | 6 | 0.7917 | 4.9392e-02 | No normal ($p < 0.05$) |
+| `I2_T_response_ms` | A1_CENTRALIZED + B2 | 6 | 0.8726 | 2.3666e-01 | Normal ($p \ge 0.05$) |
 | `I2_T_response_ms` | A1_CENTRALIZED + B3 | 0 | N/A | N/A | Muestra insuficiente |
-| `I2_T_response_ms` | A2_EDGE + B1 | 6 | 0.8611 | 1.9306e-01 | Normal ($p \ge 0.05$) |
-| `I2_T_response_ms` | A2_EDGE + B2 | 6 | 0.9788 | 9.4552e-01 | Normal ($p \ge 0.05$) |
-| `I2_T_response_ms` | A2_EDGE + B3 | 6 | 0.8208 | 8.9693e-02 | Normal ($p \ge 0.05$) |
+| `I2_T_response_ms` | A2_EDGE + B1 | 6 | 0.8521 | 1.6377e-01 | Normal ($p \ge 0.05$) |
+| `I2_T_response_ms` | A2_EDGE + B2 | 6 | 0.7870 | 4.4786e-02 | No normal ($p < 0.05$) |
+| `I2_T_response_ms` | A2_EDGE + B3 | 6 | 0.8157 | 8.0954e-02 | Normal ($p \ge 0.05$) |
 
 ## 3. Comparative Hypothesis Testing (A1 vs A2)
 
-| Variable | Red | N | Media A1 | Media A2 | Prueba | Estadístico | p-valor crudo | p-valor Holm | Conclusión ($\alpha=0.05$) |
-|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|
-| `I1_T_decision_ms` | B1 | 6 | 20.26 ms | 0.83 ms | Paired t-test | 53.938 | 4.1424e-08 | 1.6570e-07 | **Significativo** |
-| `I2_T_response_ms` | B1 | 6 | 72.81 ms | 54.57 ms | Paired t-test | 26.827 | 1.3457e-06 | 1.3457e-06 | **Significativo** |
-| `I1_T_decision_ms` | B2 | 6 | 240.70 ms | 0.84 ms | Paired t-test | 45.568 | 9.6107e-08 | 2.1098e-07 | **Significativo** |
-| `I2_T_response_ms` | B2 | 6 | 292.77 ms | 52.69 ms | Paired t-test | 48.511 | 7.0326e-08 | 2.1098e-07 | **Significativo** |
+| Variable | Red | Pares (n) | Shapiro diff p | Media A1 | Media A2 | Prueba | Estadístico | p-valor crudo | p-valor Holm | Conclusión ($\alpha=0.05$) |
+|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|
+| `I1_T_decision_ms` | B1 | 6 | 0.1054 | 36.21 ms | 0.05 ms | Paired t-test | 11.220 | 9.8170e-05 | 2.0650e-04 | **Significativo** |
+| `I2_T_response_ms` | B1 | 6 | 0.2446 | 90.36 ms | 61.16 ms | Paired t-test | 3.984 | 1.0491e-02 | 1.0491e-02 | **Significativo** |
+| `I1_T_decision_ms` | B2 | 6 | 0.6538 | 660.15 ms | 0.05 ms | Paired t-test | 12.073 | 6.8835e-05 | 2.0650e-04 | **Significativo** |
+| `I2_T_response_ms` | B2 | 6 | 0.1536 | 722.85 ms | 71.22 ms | Paired t-test | 13.972 | 3.3765e-05 | 1.3506e-04 | **Significativo** |
 
 ## 4. Continuity & Mitigation Analysis (McNemar Test)
 

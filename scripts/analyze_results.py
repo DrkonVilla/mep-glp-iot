@@ -121,15 +121,15 @@ def analyze_dataset(df: pd.DataFrame) -> str:
             if min_n >= 3:
                 p1 = v1[:min_n]
                 p2 = v2[:min_n]
-                norm1 = shapiro_results.get((var, "A1_CENTRALIZED", net), 1.0) >= 0.05
-                norm2 = shapiro_results.get((var, "A2_EDGE", net), 1.0) >= 0.05
+                diffs = p1 - p2
+                _, diff_p = stats.shapiro(diffs)
+                w_res = stats.wilcoxon(p1, p2)
 
-                if norm1 and norm2:
+                if diff_p >= 0.05:
                     t_stat, p_val = stats.ttest_rel(p1, p2)
                     test_name = "Paired t-test"
                     stat_val = t_stat
                 else:
-                    w_res = stats.wilcoxon(p1, p2)
                     test_name = "Wilcoxon signed-rank"
                     p_val = w_res.pvalue
                     stat_val = w_res.statistic
@@ -142,6 +142,8 @@ def analyze_dataset(df: pd.DataFrame) -> str:
                     "test": test_name,
                     "stat": stat_val,
                     "p_raw": p_val,
+                    "diff_shapiro_p": float(diff_p),
+                    "wilcoxon_p": float(w_res.pvalue),
                     "mean_a1": float(np.mean(p1)),
                     "mean_a2": float(np.mean(p2)),
                 })
@@ -151,12 +153,12 @@ def analyze_dataset(df: pd.DataFrame) -> str:
     for i, c in enumerate(comparisons):
         c["p_adj"] = adj_p[i]
 
-    lines.append("| Variable | Red | N | Media A1 | Media A2 | Prueba | Estadístico | p-valor crudo | p-valor Holm | Conclusión ($\alpha=0.05$) |")
-    lines.append("|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|")
+    lines.append("| Variable | Red | Pares (n) | Shapiro diff p | Media A1 | Media A2 | Prueba | Estadístico | p-valor crudo | p-valor Holm | Conclusión ($\\alpha=0.05$) |")
+    lines.append("|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|")
     for c in comparisons:
         sig = "**Significativo**" if c["p_adj"] < 0.05 else "No significativo"
         lines.append(
-            f"| `{c['var']}` | {c['net']} | {c['n']} | {c['mean_a1']:.2f} ms | {c['mean_a2']:.2f} ms | "
+            f"| `{c['var']}` | {c['net']} | {c['n']} | {c['diff_shapiro_p']:.4f} | {c['mean_a1']:.2f} ms | {c['mean_a2']:.2f} ms | "
             f"{c['test']} | {c['stat']:.3f} | {c['p_raw']:.4e} | {c['p_adj']:.4e} | {sig} |"
         )
 

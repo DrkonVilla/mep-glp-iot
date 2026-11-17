@@ -57,10 +57,15 @@ struct RiskCommandFrame {
     RiskLevel target;
 };
 
+struct AckFrame {
+    char json[256];
+};
+
 WiFiClient wifiClient;
 MQTTClient mqttClient(512);
 QueueHandle_t telemetryQueue = nullptr;
 QueueHandle_t riskCommandQueue = nullptr;
+QueueHandle_t ackQueue = nullptr;
 
 portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
 volatile bool gStimulusPending = false;
@@ -78,6 +83,10 @@ float gBaselineMq5 = 0.0f;
 float gSdMq2 = 1.0f;
 float gSdMq5 = 1.0f;
 char gTrialId[24] = "T000";
+char gWifiSsid[64] = MEP_WIFI_SSID;
+char gWifiPass[64] = MEP_WIFI_PASSWORD;
+char gMqttHost[64] = MEP_MQTT_HOST;
+volatile bool gWifiReconfigPending = false;
 uint32_t gTelemetrySeq = 0;
 uint32_t gLastAcceptedCommandSeq = 0;
 int gPeakMq2 = 0;
@@ -343,6 +352,8 @@ void sensorTask(void*) {
         if (gEndTrialPending) {
             endTrial = true;
             gEndTrialPending = false;
+            gStimulusPending = false;
+            gStimulusIsrUs = 0;
             gInjectDeltaMq2 = 0.0f;
             gInjectDeltaMq5 = 0.0f;
         }
@@ -371,15 +382,29 @@ void sensorTask(void*) {
             }
         }
 
-        vTaskDelay(pdMS_TO_TICKS(SENSOR_PERIOD_MS));
+        const int64_t nextSampleUs = esp_timer_get_time() + static_cast<int64_t>(SENSOR_PERIOD_MS) * 1000LL;
+        while (esp_timer_get_time() < nextSampleUs) {
+            if (gArchMode == MODE_A1_CENTRALIZED) {
+                consumeCentralCommands();
+            }
+            vTaskDelay(pdMS_TO_TICKS(2));
+        }
     }
+}
+
+static void emitSerialAckOnly(uint32_t seq, const char* status, const char* reason) {
+    const std::string payload = serializeAck(MEP_DEVICE_ID, currentTrialIdString(), seq, status, reason);
+    Serial.println(payload.c_str());
 }
 
 static void publishAck(uint32_t seq, const char* status, const char* reason) {
     const std::string payload = serializeAck(MEP_DEVICE_ID, currentTrialIdString(), seq, status, reason);
     Serial.println(payload.c_str());
-    String topic = String("glp/") + MEP_DEVICE_ID + "/ack";
-    mqttClient.publish(topic.c_str(), payload.c_str(), false, 1);
+    if (ackQueue != nullptr) {
+        AckFrame af{};
+        strlcpy(af.json, payload.c_str(), sizeof(af.json));
+        xQueueSend(ackQueue, &af, 0);
+    }
 }
 
 static void handleConfig(JsonDocument& doc) {
@@ -387,6 +412,40 @@ static void handleConfig(JsonDocument& doc) {
     const uint32_t seq = doc["seq"] | 0U;
     if (strcmp(cmd, "PING_RTT") == 0) {
         publishAck(seq, "ACCEPTED", "PING_RTT");
+    } else if (strcmp(cmd, "SCAN_WIFI") == 0) {
+        WiFi.mode(WIFI_STA);
+        const int n = WiFi.scanNetworks();
+        JsonDocument resp;
+        resp["event"] = "WIFI_SCAN";
+        resp["device_id"] = MEP_DEVICE_ID;
+        resp["wifi_connected"] = (WiFi.status() == WL_CONNECTED);
+        resp["mqtt_connected"] = mqttClient.connected();
+        resp["configured_ssid"] = gWifiSsid;
+        resp["configured_host"] = gMqttHost;
+        JsonArray arr = resp["nets"].to<JsonArray>();
+        for (int i = 0; i < n && i < 15; ++i) {
+            JsonObject item = arr.add<JsonObject>();
+            item["ssid"] = WiFi.SSID(i);
+            item["rssi"] = WiFi.RSSI(i);
+            item["ch"] = WiFi.channel(i);
+        }
+        String out;
+        serializeJson(resp, out);
+        Serial.println(out);
+        WiFi.scanDelete();
+    } else if (strcmp(cmd, "SET_WIFI") == 0) {
+        const char* ssid = doc["ssid"] | "";
+        const char* pass = doc["password"] | "";
+        const char* host = doc["mqtt_host"] | "";
+        if (ssid[0] != '\0') {
+            strlcpy(gWifiSsid, ssid, sizeof(gWifiSsid));
+            strlcpy(gWifiPass, pass, sizeof(gWifiPass));
+            if (host[0] != '\0') strlcpy(gMqttHost, host, sizeof(gMqttHost));
+            gWifiReconfigPending = true;
+            publishAck(seq, "ACCEPTED", "WIFI_UPDATED");
+        } else {
+            publishAck(seq, "REJECTED", "MISSING_SSID");
+        }
     } else if (strcmp(cmd, "SET_TRIAL_CONFIG") == 0) {
         const char* trial = doc["trial_id"] | "";
         const char* arch = doc["arch_mode"] | "";
@@ -409,7 +468,15 @@ static void handleConfig(JsonDocument& doc) {
         }
         setTrialId(trial);
         gArchMode = requestedMode;
-        publishAck(seq, "ACCEPTED", "TRIAL_CONFIGURED");
+        portENTER_CRITICAL(&stateMux);
+        gStimulusIsrUs = 0;
+        gStimulusPending = false;
+        gEndTrialPending = false;
+        gInjectDeltaMq2 = 0.0f;
+        gInjectDeltaMq5 = 0.0f;
+        portEXIT_CRITICAL(&stateMux);
+        gLastAcceptedCommandSeq = 0;
+        emitSerialAckOnly(seq, "ACCEPTED", "TRIAL_CONFIGURED");
     } else if (strcmp(cmd, "TRIGGER_STIMULUS") == 0) {
         if (!canAcceptStimulus(gFsm.state())) {
             publishAck(seq, "REJECTED", "STIMULUS_NOT_READY");
@@ -418,14 +485,12 @@ static void handleConfig(JsonDocument& doc) {
         const float reqD2 = doc["delta_mq2"] | 0.0f;
         const float reqD5 = doc["delta_mq5"] | 0.0f;
         portENTER_CRITICAL(&stateMux);
-        if (!gStimulusPending && gStimulusIsrUs == 0) {
-            gStimulusIsrUs = esp_timer_get_time();
-            gInjectDeltaMq2 = reqD2;
-            gInjectDeltaMq5 = reqD5;
-            gStimulusPending = true;
-        }
+        gStimulusIsrUs = esp_timer_get_time();
+        gInjectDeltaMq2 = reqD2;
+        gInjectDeltaMq5 = reqD5;
+        gStimulusPending = true;
         portEXIT_CRITICAL(&stateMux);
-        publishAck(seq, "ACCEPTED", "STIMULUS_TRIGGERED");
+        emitSerialAckOnly(seq, "ACCEPTED", "STIMULUS_TRIGGERED");
     } else if (strcmp(cmd, "END_TRIAL") == 0) {
         if (!canEndTrial(gFsm.state())) {
             publishAck(seq, "REJECTED", "TRIAL_NOT_ACTIVE");
@@ -434,7 +499,7 @@ static void handleConfig(JsonDocument& doc) {
         portENTER_CRITICAL(&stateMux);
         gEndTrialPending = true;
         portEXIT_CRITICAL(&stateMux);
-        publishAck(seq, "ACCEPTED", "TRIAL_END_REQUESTED");
+        emitSerialAckOnly(seq, "ACCEPTED", "TRIAL_END_REQUESTED");
     } else {
         publishAck(seq, "REJECTED", "UNKNOWN_CONFIG_COMMAND");
     }
@@ -496,15 +561,23 @@ static void mqttCallback(MQTTClient*, char topic[], char bytes[], int length) {
 
 static bool ensureWifi() {
     static uint32_t lastAttempt = 0;
+    if (gWifiReconfigPending) {
+        gWifiReconfigPending = false;
+        mqttClient.disconnect();
+        WiFi.disconnect(true);
+        mqttClient.begin(gMqttHost, MQTT_PORT, wifiClient);
+        lastAttempt = 0;
+    }
     if (WiFi.status() == WL_CONNECTED) return true;
     const uint32_t now = millis();
-    if (now - lastAttempt >= 10000U) {
+    if (now - lastAttempt >= 10000U || lastAttempt == 0U) {
         lastAttempt = now;
         WiFi.mode(WIFI_STA);
-        if (strlen(MEP_WIFI_PASSWORD) == 0) {
-            WiFi.begin(MEP_WIFI_SSID);
+        WiFi.setSleep(false);
+        if (strlen(gWifiPass) == 0) {
+            WiFi.begin(gWifiSsid);
         } else {
-            WiFi.begin(MEP_WIFI_SSID, MEP_WIFI_PASSWORD);
+            WiFi.begin(gWifiSsid, gWifiPass);
         }
     }
     return false;
@@ -521,6 +594,7 @@ static bool ensureMqtt() {
     String clientId = String("mep_") + MEP_DEVICE_ID;
     const bool ok = mqttClient.connect(clientId.c_str());
     if (ok) {
+        wifiClient.setNoDelay(true);
         String commandTopic = String("glp/") + MEP_DEVICE_ID + "/command";
         String configTopic = String("glp/") + MEP_DEVICE_ID + "/config";
         mqttClient.subscribe(commandTopic.c_str(), 1);
@@ -553,7 +627,10 @@ static void pollSerialCommands() {
         String line = Serial.readStringUntil('\n');
         line.trim();
         if (line.length() == 0) continue;
-        const bool isCommand = line.indexOf("\"target_state\"") >= 0 || line.indexOf("\"SET_RISK_STATE\"") >= 0;
+        const bool isCommand = line.indexOf("\"target_state\"") >= 0 ||
+                               line.indexOf("\"SET_RISK_STATE\"") >= 0 ||
+                               line.indexOf("\"FAN_OFF\"") >= 0 ||
+                               line.indexOf("\"MITIGATION_OFF\"") >= 0;
         char topicBuf[48];
         snprintf(topicBuf, sizeof(topicBuf), "glp/%s/%s", MEP_DEVICE_ID, isCommand ? "command" : "config");
         mqttCallback(nullptr, topicBuf, const_cast<char*>(line.c_str()), static_cast<int>(line.length()));
@@ -561,26 +638,33 @@ static void pollSerialCommands() {
 }
 
 void commTask(void*) {
-    mqttClient.begin(MEP_MQTT_HOST, MQTT_PORT, wifiClient);
+    mqttClient.begin(gMqttHost, MQTT_PORT, wifiClient);
     mqttClient.onMessageAdvanced(mqttCallback);
     mqttClient.setKeepAlive(30);
-    mqttClient.setTimeout(2000);
+    mqttClient.setTimeout(1200);
     String statusTopic = String("glp/") + MEP_DEVICE_ID + "/status";
     mqttClient.setWill(statusTopic.c_str(), "{\"online\":false}", true, 1);
 
     for (;;) {
-        pollSerialCommands();
         if (ensureWifi() && ensureMqtt()) {
             mqttClient.loop();
+            AckFrame af{};
+            while (ackQueue != nullptr && xQueueReceive(ackQueue, &af, 0) == pdTRUE) {
+                String topic = String("glp/") + MEP_DEVICE_ID + "/ack";
+                String payload(af.json);
+                mqttClient.publish(topic.c_str(), payload.c_str(), false, 1);
+            }
             TelemetryFrame frame{};
             while (xQueueReceive(telemetryQueue, &frame, 0) == pdTRUE) {
                 publishTelemetry(frame);
             }
         } else {
+            AckFrame droppedAck{};
+            while (ackQueue != nullptr && xQueueReceive(ackQueue, &droppedAck, 0) == pdTRUE) {}
             TelemetryFrame dropped{};
             while (xQueueReceive(telemetryQueue, &dropped, 0) == pdTRUE) {}
         }
-        vTaskDelay(pdMS_TO_TICKS(10));
+        vTaskDelay(pdMS_TO_TICKS(2));
     }
 }
 
@@ -598,7 +682,8 @@ void setup() {
 
     telemetryQueue = xQueueCreate(32, sizeof(TelemetryFrame));
     riskCommandQueue = xQueueCreate(8, sizeof(RiskCommandFrame));
-    if (telemetryQueue == nullptr || riskCommandQueue == nullptr) {
+    ackQueue = xQueueCreate(16, sizeof(AckFrame));
+    if (telemetryQueue == nullptr || riskCommandQueue == nullptr || ackQueue == nullptr) {
         const std::string fault = serializeFault(MEP_DEVICE_ID, currentTrialIdString(), "QUEUE_ALLOCATION_FAILED");
         Serial.println(fault.c_str());
         return;
@@ -610,5 +695,6 @@ void setup() {
 }
 
 void loop() {
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    pollSerialCommands();
+    vTaskDelay(pdMS_TO_TICKS(5));
 }

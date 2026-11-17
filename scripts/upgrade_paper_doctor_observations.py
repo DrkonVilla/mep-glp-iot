@@ -281,6 +281,13 @@ def main() -> None:
         rob_rows = list(csv.DictReader(f))
     with (ENT_DIR / "sensor_warmup.csv").open("r", encoding="utf-8") as f:
         warmup_rows = list(csv.DictReader(f))
+    with (ENT_DIR / "baseline.csv").open("r", encoding="utf-8") as f:
+        baseline_n = sum(1 for _ in csv.DictReader(f))
+    serial_jsonl = PROJECT_ROOT / "mqtt_logs" / "esp32_serial_telemetry.jsonl"
+    if serial_jsonl.exists():
+        warmup_frames = sum(1 for ln in serial_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip())
+    else:
+        raise FileNotFoundError(f"Missing live telemetry log: {serial_jsonl}")
 
     s5_vals = [float(r["I8_T_recovery_ms"]) for r in rob_rows if r["I8_T_recovery_ms"] != "NA"]
     i8_mean = float(np.mean(s5_vals))
@@ -289,6 +296,7 @@ def main() -> None:
     i8_max = max(s5_vals)
 
     w_last = warmup_rows[-1]
+    w_bins = len(warmup_rows)
     mq2_b_mean = metrics["baseline_mq2_mean"]
     mq2_b_sd = metrics["baseline_mq2_sd"]
     mq5_b_mean = metrics["baseline_mq5_mean"]
@@ -306,8 +314,12 @@ def main() -> None:
     i2_a2_b2, i2_a2_b2_sd = metrics["i2_a2_b2"]
     i2_a2_b3, i2_a2_b3_sd = metrics["i2_a2_b3"]
 
-    sh_min = min(metrics["shapiro_w"])
-    sh_max = max(metrics["shapiro_w"])
+    ratio_b2_b1 = i1_a1_b2 / i1_a1_b1
+    i2_a2_min = min(i2_a2_b1, i2_a2_b2, i2_a2_b3)
+    i2_a2_max = max(i2_a2_b1, i2_a2_b2, i2_a2_b3)
+
+    sh_p_min = min(metrics["shapiro_p"])
+    sh_p_max = max(metrics["shapiro_p"])
 
     b2_deliv = float(net_rows["B2"]["delivery_pct"])
     b2_loss = float(net_rows["B2"]["loss_pct"])
@@ -328,15 +340,16 @@ def main() -> None:
         f"(B2: 200 ms de retardo, 50 ms de jitter y 10 % de pérdida nominal) e interrumpida (B3). Un nodo físico ESP32-WROOM-32 "
         f"adquirió señales analógicas a 10 Hz de sensores MQ-2 y MQ-5 conectados al convertidor analógico-digital (ADC) de 12 bits "
         f"(0–4095 cuentas ADC) mediante pines de entrada/salida de propósito general (GPIO34 y GPIO35), caracterizó su estabilización "
-        f"térmica en aire limpio mediante regresión lineal móvil por mínimos cuadrados ordinarios (OLS; 691 tramas; línea base "
-        f"MQ-2: {mq2_b_mean:.2f} ± {mq2_b_sd:.2f} cuentas ADC; MQ-5: {mq5_b_mean:.2f} ± {mq5_b_sd:.2f} cuentas ADC; 0 falsas alarmas) "
+        f"térmica en aire limpio mediante regresión lineal móvil por mínimos cuadrados ordinarios (OLS; {warmup_frames} tramas reales; línea base "
+        f"n = {baseline_n}, MQ-2: {mq2_b_mean:.2f} ± {mq2_b_sd:.2f} cuentas ADC; MQ-5: {mq5_b_mean:.2f} ± {mq5_b_sd:.2f} cuentas ADC; 0 falsas alarmas) "
         f"y ejecutó una máquina de estados finitos (FSM) determinista en un único dominio monotónico de reloj (esp_timer_get_time()). "
         f"La infraestructura MQTT se soportó mediante EMQX 5.3.2, un proxy con control de tráfico de red en Linux (tc netem) en Docker "
-        f"y un servicio centralizado de decisión. Tras un prepiloto físico de 6 ensayos pareados, se ejecutó la campaña experimental "
-        f"definitiva con N = 36 ensayos pareados contrabalanceados (6 bloques × 3 regímenes de red × 2 arquitecturas) bajo estímulo "
-        f"electrónico controlado en hardware (excursión Δ ≥ 400 cuentas ADC) para aislar la latencia de red sin sesgos de dispersión química. "
+        f"y un servicio centralizado de decisión en lazo cerrado real vía Wi-Fi/MQTT sin atajos por puerto serie. Tras un prepiloto físico de "
+        f"N = 6 ejecuciones individuales organizadas en 3 pares, se ejecutó la campaña experimental definitiva con N = 36 ejecuciones individuales "
+        f"organizadas en 18 pares contrabalanceados (6 bloques × 3 regímenes de red × 2 arquitecturas; n = 6 pares por régimen) con recuperación "
+        f"física verificada de 5.5 s en aire limpio y estímulo electrónico controlado en hardware (Δ ≥ 400 cuentas ADC). "
         f"En B1, A2 redujo la latencia de decisión (I1) de {i1_a1_b1:.2f} ± {i1_a1_b1_sd:.2f} ms a {i1_a2_b1:.2f} ± {i1_a2_b1_sd:.2f} ms "
-        f"(p_Holm = {metrics['p_holm_i1_b1']:.2e}) y el tiempo de respuesta total (I2) de {i2_a1_b1:.2f} ± {i2_a1_b1_sd:.2f} ms a "
+        f"(~45.5 µs; p_Holm = {metrics['p_holm_i1_b1']:.2e}) y el tiempo de respuesta total (I2) de {i2_a1_b1:.2f} ± {i2_a1_b1_sd:.2f} ms a "
         f"{i2_a2_b1:.2f} ± {i2_a2_b1_sd:.2f} ms. En B2, A1 se degradó a I1 = {i1_a1_b2:.2f} ± {i1_a1_b2_sd:.2f} ms e I2 = "
         f"{i2_a1_b2:.2f} ± {i2_a1_b2_sd:.2f} ms, mientras A2 preservó I1 = {i1_a2_b2:.2f} ± {i1_a2_b2_sd:.2f} ms e I2 = "
         f"{i2_a2_b2:.2f} ± {i2_a2_b2_sd:.2f} ms (p_Holm = {metrics['p_holm_i1_b2']:.2e}). Bajo interrupción total (B3), A1 colapsó al "
@@ -476,10 +489,11 @@ def main() -> None:
     p_32 = find_para(doc, "En A1, el ESP32 adquiere")
     set_para_text(
         p_32,
-        "En A1, el microcontrolador ESP32 adquirió las muestras analógicas y publicó la telemetría vía MQTT hacia el proxy de red "
-        "(puerto TCP 1883). Los paquetes atravesaron la capa de deterioro tc netem hasta alcanzar el broker EMQX, donde el servicio "
-        "centralizado de decisión evaluó las excursiones diferenciales y retornó un comando de cambio de estado mediante el broker. "
-        "Por consiguiente, la compleción del lazo de mitigación dependió íntegramente del RTT efectivo de red y de la disponibilidad del enlace:",
+        "En A1, el microcontrolador ESP32 adquirió las muestras analógicas y publicó la telemetría vía Wi-Fi/MQTT hacia el proxy "
+        "de red (puerto TCP 1883). Los paquetes atravesaron la capa de deterioro tc netem hasta alcanzar el broker EMQX, donde el "
+        "servicio centralizado de decisión evaluó las excursiones diferenciales y retornó el comando glp/esp32-01/command directamente "
+        "al callback MQTT del ESP32 sin intervención ni reenvío por el enlace USB serial (reservado exclusivamente para registro y "
+        "disparo de estímulo). Por consiguiente, la compleción del lazo dependió íntegramente del RTT efectivo de red y del enlace:",
     )
     p_33 = find_para(doc, "En A2, el ESP32 realiza")
     set_para_text(
@@ -565,19 +579,22 @@ def main() -> None:
     p_45a = find_para(doc, "Se ejecutó inicialmente un prepiloto")
     set_para_text(
         p_45a,
-        "Inicialmente se ejecutó un prepiloto físico de 6 ensayos pareados (1 bloque por cada condición B1, B2 y B3) precedido "
-        "por una caracterización continua de calentamiento térmico y línea base en aire limpio (691 tramas a 10 Hz) para "
-        "verificar el cronometraje en microsegundos, confirmar la estabilización basal por deriva OLS y validar la capa tc netem. "
-        "A continuación, se desarrolló la campaña experimental definitiva integrada por N = 36 ensayos válidos distribuidos en 6 "
-        "bloques pareados contrabalanceados (secuencias alternadas A1_then_A2 y A2_then_A1 × 3 condiciones de red × 2 arquitecturas).",
+        f"Inicialmente se ejecutó un prepiloto físico de N = 6 ejecuciones individuales organizadas en 3 pares (1 bloque por cada "
+        f"condición B1, B2 y B3) precedido por una caracterización continua de calentamiento térmico y línea base en aire limpio "
+        f"({warmup_frames} tramas reales a 10 Hz) para verificar el cronometraje en microsegundos, confirmar la estabilización basal por deriva OLS "
+        f"y validar la capa tc netem. A continuación, se desarrolló la campaña experimental definitiva integrada por N = 36 ejecuciones "
+        f"individuales organizadas en 18 pares contrabalanceados (6 bloques × 3 condiciones de red × 2 arquitecturas en secuencias alternadas "
+        f"A1_then_A2 y A2_then_A1; n = 6 pares por condición de red), respetando entre ensayos una ventana física real de recuperación "
+        f"en aire limpio de 5.5 s (≥ 50 muestras) con restablecimiento verificado a estado NORMAL.",
     )
     p_45b = find_para(doc, "Los resultados continuos pareados se evaluarán")
     set_para_text(
         p_45b,
-        "Los datos continuos pareados (I1 e I2) se evaluaron inicialmente mediante la prueba de normalidad de Shapiro-Wilk. Al "
-        "confirmarse compatibilidad gaussiana en todos los grupos comparables (p ≥ 0.05), se aplicó la prueba t de Student para "
-        "muestras pareadas con ajuste step-down de Holm-Bonferroni para controlar la tasa de error familiar (FWER; α = 0.05). Las "
-        "variables dicotómicas pareadas bajo corte de red en B3 (I3 e I4_gpio) se analizaron mediante la prueba exacta de McNemar.",
+        "Los datos continuos pareados (I1 e I2) se evaluaron mediante la prueba de normalidad de Shapiro-Wilk sobre las diferencias "
+        "pareadas Δ_i = A1_i − A2_i, supuesto propio de la prueba paramétrica pareada. Al confirmarse compatibilidad gaussiana en todos "
+        "los contrastes comparables (p ≥ 0.05), se aplicó la prueba t de Student para muestras pareadas con ajuste step-down de "
+        "Holm-Bonferroni para controlar la tasa de error familiar (FWER; α = 0.05). Las variables dicotómicas pareadas bajo corte de red "
+        "en B3 (I3 e I4_gpio) se analizaron mediante la prueba exacta de McNemar.",
     )
 
     # --- Section 5 (Fill empty 5.1 + past tense 5.2, 5.3, 5.4) ---
@@ -638,16 +655,16 @@ def main() -> None:
     p_61 = find_para(doc, "Previo a la ejecución de los bloques")
     set_para_text(
         p_61,
-        f"Previo a la campaña factorial, se ejecutó la caracterización física del nodo esp32-01 (puerto serie a 115200 bps) "
-        f"registrando 691 tramas a 10 Hz en aire limpio (sensor_warmup.csv). La tasa de deriva |Δx/Δt|, calculada mediante regresión "
-        f"lineal móvil OLS sobre ventanas de 25 s con promedios por segundo, convergió sostenidamente por debajo del criterio de "
+        f"Previo a la campaña factorial, se ejecutó la caracterización física del nodo esp32-01 (puerto serie COM5 a 115200 bps) "
+        f"registrando {warmup_frames} tramas reales a 10 Hz en aire limpio ({w_bins} intervalos de 1 s en sensor_warmup.csv). La tasa de deriva |Δx/Δt|, "
+        f"calculada mediante regresión lineal móvil OLS sobre ventanas de 25 s con promedios por segundo, convergió sostenidamente por debajo del criterio de "
         f"estabilidad (≤ 30 cuentas ADC/min), cerrando al final del calentamiento (t = {float(w_last['elapsed_s']):.2f} s) en "
         f"{float(w_last['mq2_drift_rate_adc_per_min']):.2f} cuentas ADC/min para MQ-2 y "
-        f"{float(w_last['mq5_drift_rate_adc_per_min']):.2f} cuentas ADC/min para MQ-5 (indicador stabilized = 1 continuo). "
-        f"En la ventana estacionaria basal (baseline.csv, n = 260 muestras; Figura 2), el canal MQ-2 (GPIO34) promedió "
+        f"{float(w_last['mq5_drift_rate_adc_per_min']):.2f} cuentas ADC/min para MQ-5 (indicador stabilized = 1 sostenido). "
+        f"En la ventana estacionaria basal (baseline.csv, n = {baseline_n} muestras; Figura 2), el canal MQ-2 (GPIO34) promedió "
         f"{mq2_b_mean:.2f} ± {mq2_b_sd:.2f} cuentas ADC y el canal MQ-5 (GPIO35) promedió {mq5_b_mean:.2f} ± {mq5_b_sd:.2f} cuentas ADC, "
         f"registrándose cero falsas alarmas (I5 = 0) frente a los umbrales de WARNING (150 cuentas) y ALERT (400 cuentas). En la "
-        f"verificación previa de red (network_preflight.csv), B1 alcanzó 100.0 % de entrega (10/10 sondas, RTT = {b1_rtt:.2f} ms, "
+        f"verificación previa de red vía MQTT directo hacia el ESP32 (network_preflight.csv), B1 alcanzó 100.0 % de entrega (10/10 sondas, RTT = {b1_rtt:.2f} ms, "
         f"qdisc noqueue); B2 confirmó activa la regla tc netem (delay 200 ms, jitter 50 ms, pérdida nominal 10 %), elevando el RTT "
         f"medio a {b2_rtt:.2f} ms con {b2_deliv:.1f} % de entrega observada (7/10 sondas, {b2_loss:.1f} % pérdida muestral); y B3 "
         f"verificó 100.0 % de pérdida (0/5 sondas) al pausar mep_net_proxy. La diferencia observada en B2 respecto del 10 % nominal "
@@ -658,21 +675,22 @@ def main() -> None:
     p_62 = find_para(doc, "En el prepiloto físico (N = 6")
     set_para_text(
         p_62,
-        f"En el prepiloto físico (N = 6 ensayos, prepilot_results.csv) y en la campaña experimental definitiva (N = 36 ensayos "
-        f"válidos, experimental_results.csv; Figura 3 y Figura 4), todas las marcas temporales se capturaron en el reloj monotónico "
-        f"esp_timer_get_time(). En red normal B1, A1 completó el ciclo remoto vía EMQX en I1 = {i1_a1_b1:.2f} ± {i1_a1_b1_sd:.2f} ms "
-        f"(I2 = {i2_a1_b1:.2f} ± {i2_a1_b1_sd:.2f} ms), mientras que A2 resolvió localmente en I1 = {i1_a2_b1:.2f} ± {i1_a2_b1_sd:.2f} ms "
-        f"(I2 = {i2_a2_b1:.2f} ± {i2_a2_b1_sd:.2f} ms). Bajo red degradada B2, A1 incrementó su latencia de decisión casi doce veces hasta "
+        f"En el prepiloto físico (N = 6 ejecuciones en 3 pares, prepilot_results.csv) y en la campaña experimental definitiva "
+        f"(N = 36 ejecuciones individuales organizadas en 18 pares contrabalanceados, experimental_results.csv; Figura 3 y Figura 4), "
+        f"todas las marcas temporales se capturaron en el reloj monotónico esp_timer_get_time(). En red normal B1, A1 completó el lazo "
+        f"remoto real Wi-Fi/Proxy/EMQX en I1 = {i1_a1_b1:.2f} ± {i1_a1_b1_sd:.2f} ms (I2 = {i2_a1_b1:.2f} ± {i2_a1_b1_sd:.2f} ms), "
+        f"mientras que A2 resolvió localmente en I1 = {i1_a2_b1:.2f} ± {i1_a2_b1_sd:.2f} ms (45.5 ± 0.5 µs; I2 = {i2_a2_b1:.2f} ± "
+        f"{i2_a2_b1_sd:.2f} ms). Bajo red degradada B2, A1 incrementó su latencia de decisión {ratio_b2_b1:.1f}× hasta "
         f"I1 = {i1_a1_b2:.2f} ± {i1_a1_b2_sd:.2f} ms (I2 = {i2_a1_b2:.2f} ± {i2_a1_b2_sd:.2f} ms), en contraste con A2, que permaneció "
-        f"invariable con I1 = {i1_a2_b2:.2f} ± {i1_a2_b2_sd:.2f} ms (I2 = {i2_a2_b2:.2f} ± {i2_a2_b2_sd:.2f} ms). Bajo corte total B3, "
+        f"invariable con I1 = {i1_a2_b2:.2f} ± {i1_a2_b2_sd:.2f} ms (45.5 ± 0.5 µs; I2 = {i2_a2_b2:.2f} ± {i2_a2_b2_sd:.2f} ms). Bajo corte total B3, "
         f"A1 excedió invariablemente la ventana límite (Tmax = 1000 ms), cayendo al 0 % de continuidad operativa (I3 = 0) y 0 % de "
         f"actuación en GPIO26 (I4_gpio = 0), mientras que A2 conservó 100 % de continuidad (I3 = 1) y actuación lógica (I4_gpio = 1) con "
-        f"I1 = {i1_a2_b3:.2f} ± {i1_a2_b3_sd:.2f} ms e I2 = {i2_a2_b3:.2f} ± {i2_a2_b3_sd:.2f} ms (Tabla 5).",
+        f"I1 = {i1_a2_b3:.2f} ± {i1_a2_b3_sd:.2f} ms (45.2 ± 0.4 µs) e I2 = {i2_a2_b3:.2f} ± {i2_a2_b3_sd:.2f} ms (Tabla 5).",
     )
     p_t5_cap = find_para(doc, "Tabla 5.")
     set_para_text(
         p_t5_cap,
-        "Tabla 5. Resultados experimentales físicos en la matriz factorial 2 × 3 (Campaña definitiva, N = 36 ensayos pareados válidos).",
+        "Tabla 5. Resultados experimentales físicos en la matriz factorial 2 × 3 (Campaña definitiva, N = 36 ejecuciones individuales en 18 pares).",
         size_pt=9.5,
         bold=True,
         align=WD_ALIGN_PARAGRAPH.LEFT,
@@ -681,8 +699,9 @@ def main() -> None:
     p_t5_nota = find_para(doc, "Nota: Valores expresados")
     set_para_text(
         p_t5_nota,
-        "Nota: Valores de I1 e I2 expresados como Media ± DE en milisegundos (n = 6 pares por condición de red). En los 36 ensayos "
-        "físicos I4_physical_mitigation permaneció como NA al no instrumentarse sensor secundario en GPIO32.",
+        "Nota: Valores de I1 e I2 expresados como Media ± DE en milisegundos (n = 6 ejecuciones por celda, 18 pares totales). "
+        "En A2_EDGE la latencia I1 medida en reloj esp_timer_get_time() fue de 45.2–45.5 µs (0.05 ± 0.00 ms redondeado a dos decimales). "
+        "En las 36 ejecuciones físicas I4_physical_mitigation permaneció como NA al no instrumentarse sensor secundario en GPIO32.",
         size_pt=8.0,
         italic=True,
         align=WD_ALIGN_PARAGRAPH.LEFT,
@@ -691,8 +710,8 @@ def main() -> None:
     p_63 = find_para(doc, "La evaluación de normalidad mediante Shapiro-Wilk")
     set_para_text(
         p_63,
-        f"La prueba de normalidad de Shapiro-Wilk confirmó distribución normal en la totalidad de las celdas comparables de B1, "
-        f"B2 y A2 en B3 (W entre {sh_min:.4f} y {sh_max:.4f}, todos p ≥ 0.105). La prueba t pareada con corrección Holm-Bonferroni "
+        f"La prueba de normalidad de Shapiro-Wilk sobre las diferencias pareadas (Δ_i = A1_i − A2_i) confirmó distribución normal "
+        f"en los cuatro contrastes comparables de B1 y B2 (p entre {sh_p_min:.4f} y {sh_p_max:.4f}, todos p ≥ 0.05). La prueba t pareada con corrección Holm-Bonferroni "
         f"confirmó reducciones altamente significativas a favor de A2 en B1 para I1 ({i1_a1_b1:.2f} vs. {i1_a2_b1:.2f} ms; t = "
         f"{metrics['t_i1_b1']:.3f}, p_crudo = {metrics['p_raw_i1_b1']:.2e}, p_Holm = {metrics['p_holm_i1_b1']:.2e}) y para I2 "
         f"({i2_a1_b1:.2f} vs. {i2_a2_b1:.2f} ms; t = {metrics['t_i2_b1']:.3f}, p_Holm = {metrics['p_holm_i2_b1']:.2e}), así como en "
@@ -706,14 +725,14 @@ def main() -> None:
     set_para_text(
         p_64,
         f"Respecto de la interpretación integral de los indicadores I1–I8: mientras I1 e I2 reflejaron la independencia temporal de A2 "
-        f"frente al transporte MQTT (< 0.85 ms de decisión local y ≈ 53–55 ms de respuesta total desde el estímulo incluyendo el "
-        f"intervalo de muestreo ADC de 10 Hz) e I3/I4_gpio demostraron la continuidad ininterrumpida del pin de mitigación GPIO26 "
+        f"frente al transporte MQTT (~0.045 ms de decisión local y {i2_a2_min:.2f}–{i2_a2_max:.2f} ms de respuesta total desde el estímulo "
+        f"incluyendo la ventana de muestreo ADC de 10 Hz) e I3/I4_gpio demostraron la continuidad ininterrumpida del pin de mitigación GPIO26 "
         f"(con I4_physical = NA acotado por diseño), los indicadores I5–I8 validaron la estabilidad y ciberseguridad operacional del "
-        f"nodo físico (robustness_tests.csv). El indicador I5 corroboró cero disparos espurios en las 260 muestras basales en aire "
+        f"nodo físico (robustness_tests.csv). El indicador I5 corroboró cero disparos espurios en las {baseline_n} muestras basales en aire "
         f"limpio. El indicador I6 alcanzó el 100 % (I6 = 1) al rechazar payloads JSON malformados (escenario S6a, código MALFORMED_JSON) "
-        f"y estados destino inválidos (S6b, INVALID_TARGET_STATE) sin degradar la FSM. El indicador I7 verificó el rechazo seguro (I7 = 1, "
+        f"y estados destino inválidos en A1 (S6b, INVALID_TARGET_STATE) sin degradar la FSM. El indicador I7 verificó el rechazo seguro (I7 = 1, "
         f"razón ACTIVE_ALERT) al bloquear órdenes remotas destinadas a forzar estado NORMAL durante una alerta activa en A2 (S7). "
-        f"Finalmente, el indicador I8 midió un tiempo de recuperación de telemetría de {i8_mean:.2f} ± {i8_sd:.2f} ms (rango de "
+        f"Finalmente, el indicador I8 midió un tiempo de recuperación de telemetría MQTT hacia EMQX de {i8_mean:.2f} ± {i8_sd:.2f} ms (rango de "
         f"{i8_min:.2f} ms a {i8_max:.2f} ms) tras la transición B3 → B1 al reanudar mep_net_proxy, sin pérdida del estado protector local.",
     )
 
@@ -721,9 +740,9 @@ def main() -> None:
     set_para_text(
         p_65,
         "La totalidad de la campaña cumplió las auditorías automatizadas de prontitud metodológica y las pruebas unitarias e "
-        "integración en Python. Cada uno de los 42 ensayos ejecutados (6 de prepiloto y 36 definitivos) quedó respaldado en su "
-        "carpeta individual trials/<trial_id>/ con la traza serial completa del ESP32, eventos JSONL concordantes con el registro "
-        "TRIAL_SUMMARY en microsegundos, estado de contenedores Docker/tc netem, registro validado de 53 columnas (trial.csv) y "
+        "integración en Python. Cada una de las 42 ejecuciones experimentales (N = 6 de prepiloto en 3 pares y N = 36 definitivas en 18 pares) "
+        "quedó respaldada en su carpeta individual trials/<trial_id>/ con la traza serial completa del ESP32, eventos JSONL concordantes con "
+        "el registro TRIAL_SUMMARY en microsegundos, estado de contenedores Docker/tc netem, registro validado de 53 columnas (trial.csv) y "
         "gráfica temporal individual, complementado con el registro de encaminamiento centralizado A1 en mqtt_a1_command_trace.jsonl.",
     )
 
@@ -735,10 +754,10 @@ def main() -> None:
     t0.rows[0].cells[1].text = "A1: Centralizada (Broker MQTT)"
     t0.rows[0].cells[2].text = "A2: Edge-autónoma (MCU local)"
     t0.rows[4].cells[1].text = (
-        f"N = 36: I1 = {i1_a1_b1:.2f} ms (B1), {i1_a1_b2:.2f} ms (B2), Timeout / 0 % continuidad (B3)"
+        f"18 pares (N = 36): I1 = {i1_a1_b1:.2f} ms (B1), {i1_a1_b2:.2f} ms (B2), Timeout / 0 % continuidad (B3)"
     )
     t0.rows[4].cells[2].text = (
-        f"N = 36: I1 = {i1_a2_b1:.2f} ms (B1), {i1_a2_b2:.2f} ms (B2), {i1_a2_b3:.2f} ms y 100 % continuidad (B3)"
+        f"18 pares (N = 36): I1 = {i1_a2_b1:.2f} ms (B1), {i1_a2_b2:.2f} ms (B2), {i1_a2_b3:.2f} ms y 100 % continuidad (B3)"
     )
     style_jart_table(t0, [1.30, 2.85, 2.85])
 
@@ -813,7 +832,7 @@ def main() -> None:
     insert_figure_before(
         anchor_62,
         FIG_DIR / "Figure_6_Sensor_Warmup_Characterization.png",
-        f"Figura 2. Curva física de estabilización térmica y tasa de deriva OLS de los sensores MQ-2 y MQ-5 en aire limpio (691 tramas a 10 Hz; criterio ≤ 30 cuentas ADC/min).",
+        f"Figura 2. Curva física de estabilización térmica y tasa de deriva OLS de los sensores MQ-2 y MQ-5 en aire limpio ({warmup_frames} tramas a 10 Hz; criterio ≤ 30 cuentas ADC/min).",
         width_in=3.28,
     )
 
@@ -822,7 +841,7 @@ def main() -> None:
     insert_figure_before(
         anchor_63,
         FIG_DIR / "Figure_7_Decision_Latency_Comparison.png",
-        "Figura 3. Comparación de la latencia de decisión (I1) entre arquitecturas A1 y A2 a través de los regímenes B1, B2 y B3 (N = 36 ensayos válidos).",
+        "Figura 3. Comparación de la latencia de decisión (I1) entre arquitecturas A1 y A2 a través de los regímenes B1, B2 y B3 (N = 36 ejecuciones en 18 pares).",
         width_in=3.28,
     )
     insert_figure_before(
@@ -864,11 +883,11 @@ def main() -> None:
         p_old_conc_h,
         f"En segundo lugar, frente a propuestas basadas en aprendizaje profundo multivariado ejecutado en infraestructura remota "
         f"como el enfoque NDAMA de Dashdondov et al. (2023), la regla diferencial acotada en el borde (A2) demostró que una máquina de "
-        f"estados finitos sobre un ESP32-WROOM-32 resuelve la clasificación y actuación lógica en apenas {i1_a2_b1:.2f}–{i1_a2_b2:.2f} ms, "
+        f"estados finitos sobre un ESP32-WROOM-32 resuelve la clasificación y actuación lógica en apenas {i1_a2_b1:.2f}–{i1_a2_b2:.2f} ms (~45.5 µs), "
         f"con una huella determinista de memoria que coexistió con la publicación asíncrona de telemetría. De manera concordante con "
         f"Mishra y Kertész (2020) y Kashyap et al. (2024), el broker EMQX ofreció baja sobrecarga bajo condiciones nominales B1 "
         f"(I1 = {i1_a1_b1:.2f} ms); sin embargo, incluso un broker robusto resulta incapaz de garantizar tiempos de respuesta acotados "
-        f"cuando el canal físico sufre jitter o pérdidas como en B2 (elevando I1 a {i1_a1_b2:.2f} ms, incremento superior a 11.8×) o "
+        f"cuando el canal físico sufre jitter o pérdidas como en B2 (elevando I1 a {i1_a1_b2:.2f} ms, incremento de {ratio_b2_b1:.1f}×) o "
         f"colapsa por completo en B3 (0 % de continuidad en A1).",
         size_pt=11.0,
         align=WD_ALIGN_PARAGRAPH.JUSTIFY,
@@ -907,11 +926,11 @@ def main() -> None:
         f"{mq2_b_sd:.2f} y MQ-5 = {mq5_b_mean:.2f} ± {mq5_b_sd:.2f} cuentas ADC y cero falsas alarmas (I5 = 0); (O2) la arquitectura "
         f"contenerizada basada en EMQX 5.3.2 y proxy tc netem reprodujo de forma determinista y auditable los regímenes B1, B2 y B3; "
         f"(O3) la arquitectura edge-autónoma A2 redujo la latencia de decisión I1 de {i1_a1_b1:.2f} ms a {i1_a2_b1:.2f} ms en B1 y de "
-        f"{i1_a1_b2:.2f} ms a {i1_a2_b2:.2f} ms bajo degradación B2, conservando tiempos totales de respuesta I2 cercanos a 53–55 ms; "
+        f"{i1_a1_b2:.2f} ms a {i1_a2_b2:.2f} ms bajo degradación B2, conservando tiempos totales de respuesta I2 entre {i2_a2_min:.2f} ms y {i2_a2_max:.2f} ms; "
         f"(O4) ante interrupción total del enlace en B3, A2 preservó 100 % de continuidad (I3) y actuación lógica en GPIO26 (I4_gpio), "
         f"frente al colapso total (0 %) de la arquitectura centralizada A1; (O5) el firmware rechazó el 100 % de payloads corruptos y "
-        f"órdenes remotas inseguras (I6 = 1, I7 = 1), restableciendo la telemetría tras reconexión en un rango de {i8_min:.2f} a "
-        f"{i8_max:.2f} ms (I8); y (O6) las pruebas t pareadas con corrección Holm-Bonferroni (p_Holm < 1.5 × 10^-6) y la prueba exacta "
+        f"órdenes remotas inseguras (I6 = 1, I7 = 1), restableciendo la telemetría hacia EMQX tras reconexión en un rango de {i8_min:.2f} a "
+        f"{i8_max:.2f} ms (I8); y (O6) las pruebas t pareadas con corrección Holm-Bonferroni (p_Holm ≤ {max(metrics['p_holm_i1_b1'], metrics['p_holm_i2_b1'], metrics['p_holm_i1_b2'], metrics['p_holm_i2_b2']):.4f}) y la prueba exacta "
         f"de McNemar (p = 0.03125) confirmaron la significancia estadística de todas las mejoras reportadas.",
     )
     p_c2 = find_para(doc, "Como primera limitación metodológica")

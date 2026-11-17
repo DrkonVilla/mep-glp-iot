@@ -1,4 +1,4 @@
 timestamp_utc,device_id,network_condition,target_delay_ms,target_jitter_ms,target_loss_pct,qdisc_state,probes_sent,probes_received,delivery_pct,loss_pct,observed_rtt_mean_ms,observed_rtt_sd_ms,verification_status
-2026-11-09T06:59:07Z,esp32-01,B1,0.0,0.0,0.0,qdisc noqueue 0: root refcnt 2,10,10,100.0,0.0,1033.507,12.838,PASS
-2026-11-09T06:59:07Z,esp32-01,B2,200.0,50.0,10.0,qdisc netem 8001: root refcnt 13 limit 1000 delay 200ms  50ms loss 10% seed 14440056243919642294,10,7,70.0,30.0,1912.554,165.069,PASS
-2026-11-09T06:59:07Z,esp32-01,B3,INF,NA,100.0,docker_paused (mep_net_proxy),5,0,0.0,100.0,NA,NA,PASS
+2026-11-17T04:34:10Z,esp32-01,B1,0.0,0.0,0.0,qdisc noqueue 0: root refcnt 2,10,10,100.0,0.0,82.927,14.992,PASS
+2026-11-17T04:34:10Z,esp32-01,B2,200.0,50.0,10.0,qdisc netem 8009: root refcnt 13 limit 1000 delay 200ms  50ms loss 10% seed 2223005079193189844,10,7,70.0,30.0,1065.351,416.035,PASS
+2026-11-17T04:34:10Z,esp32-01,B3,INF,NA,100.0,docker_paused (mep_net_proxy),5,0,0.0,100.0,NA,NA,PASS

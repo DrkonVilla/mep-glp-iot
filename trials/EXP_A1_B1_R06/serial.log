@@ -1,13 +1,25 @@
-{"event": "ACK", "device_id": "esp32-01", "trial_id": "EXP_A1_B1_R06", "seq": 221, "status": "ACCEPTED", "reason": "TRIAL_CONFIGURED"}
-{"event": "TELEMETRY", "device_id": "esp32-01", "seq": 3786, "trial_id": "EXP_A1_B1_R06", "arch_mode": "A1_CENTRALIZED", "raw_mq2": 854, "raw_mq5": 890, "baseline_mq2": 846.33, "baseline_mq5": 887.07, "delta_mq2": 7.67, "delta_mq5": 2.93}
-{"event": "TELEMETRY", "device_id": "esp32-01", "seq": 3787, "trial_id": "EXP_A1_B1_R06", "arch_mode": "A1_CENTRALIZED", "raw_mq2": 852, "raw_mq5": 883, "baseline_mq2": 846.33, "baseline_mq5": 887.07, "delta_mq2": 5.67, "delta_mq5": -4.07}
-{"event": "TELEMETRY", "device_id": "esp32-01", "seq": 3788, "trial_id": "EXP_A1_B1_R06", "arch_mode": "A1_CENTRALIZED", "raw_mq2": 837, "raw_mq5": 885, "baseline_mq2": 846.33, "baseline_mq5": 887.07, "delta_mq2": -9.33, "delta_mq5": -2.07}
-{"event": "TELEMETRY", "device_id": "esp32-01", "seq": 3789, "trial_id": "EXP_A1_B1_R06", "arch_mode": "A1_CENTRALIZED", "raw_mq2": 847, "raw_mq5": 880, "baseline_mq2": 846.33, "baseline_mq5": 887.07, "delta_mq2": 0.67, "delta_mq5": -7.07}
-{"event": "TELEMETRY", "device_id": "esp32-01", "seq": 3790, "trial_id": "EXP_A1_B1_R06", "arch_mode": "A1_CENTRALIZED", "raw_mq2": 846, "raw_mq5": 891, "baseline_mq2": 846.33, "baseline_mq5": 887.07, "delta_mq2": -0.33, "delta_mq5": 3.93}
-{"event": "ACK", "device_id": "esp32-01", "trial_id": "EXP_A1_B1_R06", "seq": 222, "status": "ACCEPTED", "reason": "STIMULUS_TRIGGERED"}
-{"event": "TRIAL_STATE", "device_id": "esp32-01", "trial_id": "EXP_A1_B1_R06", "fsm_state": "TRIAL_ACTIVE", "risk_level": "NORMAL"}
-{"event": "TELEMETRY", "device_id": "esp32-01", "seq": 3791, "trial_id": "EXP_A1_B1_R06", "arch_mode": "A1_CENTRALIZED", "raw_mq2": 1423, "raw_mq5": 1376, "baseline_mq2": 846.33, "baseline_mq5": 887.07, "delta_mq2": 576.67, "delta_mq5": 488.93}
-{"event": "ACK", "device_id": "esp32-01", "trial_id": "EXP_A1_B1_R06", "seq": 223, "status": "ACCEPTED", "reason": "COMMAND_QUEUED"}
-{"event": "TRIAL_STATE", "device_id": "esp32-01", "trial_id": "EXP_A1_B1_R06", "fsm_state": "ALERT_ACTIVE", "risk_level": "ALERT"}
-{"event": "ACK", "device_id": "esp32-01", "trial_id": "EXP_A1_B1_R06", "seq": 224, "status": "ACCEPTED", "reason": "TRIAL_END_REQUESTED"}
-{"event": "TRIAL_SUMMARY", "device_id": "esp32-01", "trial_id": "EXP_A1_B1_R06", "arch_mode": "A1_CENTRALIZED", "mq2_baseline": 846.33, "mq5_baseline": 887.07, "baseline_sd_mq2": 8.62, "baseline_sd_mq5": 7.124, "mq2_peak_raw": 1423, "mq5_peak_raw": 1376, "mq2_max_delta": 576.67, "mq5_max_delta": 488.93, "t_stimulus_us": 597265289, "t_threshold_us": 597317899, "t_decision_us": 597338256, "t_actuation_gpio_us": 597338631, "t_actuator_feedback_us": 0, "I4_gpio_mitigation": 1, "I4_physical_mitigation": "NA"}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4932,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":734,"raw_mq5":823,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-65.62,"delta_mq5":-24.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4933,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":735,"raw_mq5":833,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-64.62,"delta_mq5":-14.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4934,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":720,"raw_mq5":832,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-79.62,"delta_mq5":-15.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4935,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":733,"raw_mq5":823,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-66.62,"delta_mq5":-24.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4936,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":733,"raw_mq5":821,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-66.62,"delta_mq5":-26.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4937,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":724,"raw_mq5":827,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-75.62,"delta_mq5":-20.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4938,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":731,"raw_mq5":818,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-68.62,"delta_mq5":-29.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4939,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":729,"raw_mq5":818,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-70.62,"delta_mq5":-29.28003}
+{"event":"ACK","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","seq":3701,"status":"ACCEPTED","reason":"TRIAL_CONFIGURED"}
+{"event":"ACK","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","seq":3702,"status":"ACCEPTED","reason":"STIMULUS_TRIGGERED"}
+{"event":"TRIAL_STATE","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","fsm_state":"TRIAL_ACTIVE","risk_level":"NORMAL"}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4940,"trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","raw_mq2":736,"raw_mq5":822,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":486.38,"delta_mq5":484.72}
+{"event":"ACK","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","seq":4940,"status":"ACCEPTED","reason":"COMMAND_QUEUED"}
+{"event":"TRIAL_STATE","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","fsm_state":"ALERT_ACTIVE","risk_level":"ALERT"}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4941,"trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","raw_mq2":753,"raw_mq5":865,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":503.38,"delta_mq5":527.72}
+{"event":"ACK","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","seq":3705,"status":"ACCEPTED","reason":"TRIAL_END_REQUESTED"}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4942,"trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","raw_mq2":812,"raw_mq5":905,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":562.38,"delta_mq5":567.72}
+{"event":"TRIAL_SUMMARY","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","mq2_baseline":799.620,"mq5_baseline":847.280,"baseline_sd_mq2":9.685,"baseline_sd_mq5":9.062,"mq2_peak_raw":812,"mq5_peak_raw":905,"mq2_max_delta":562.380,"mq5_max_delta":567.720,"t_stimulus_us":593566639,"t_threshold_us":593610081,"t_decision_us":593641254,"t_actuation_gpio_us":593641605,"t_actuator_feedback_us":0,"I4_gpio_mitigation":1,"I4_physical_mitigation":"NA"}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4943,"trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","raw_mq2":721,"raw_mq5":803,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-78.62,"delta_mq5":-44.28003}
+{"event":"ACK","device_id":"esp32-01","trial_id":"EXP_A1_B1_R06","seq":4943,"status":"ACCEPTED","reason":"COMMAND_QUEUED"}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4944,"trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","raw_mq2":721,"raw_mq5":818,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-78.62,"delta_mq5":-29.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4945,"trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","raw_mq2":721,"raw_mq5":816,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-78.62,"delta_mq5":-31.28003}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4946,"trial_id":"EXP_A1_B1_R06","arch_mode":"A1_CENTRALIZED","raw_mq2":727,"raw_mq5":832,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-72.62,"delta_mq5":-15.28003}
+{"event":"ACK","device_id":"esp32-01","trial_id":"IDLE","seq":3706,"status":"ACCEPTED","reason":"TRIAL_CONFIGURED"}
+{"event":"TELEMETRY","device_id":"esp32-01","seq":4947,"trial_id":"IDLE","arch_mode":"A2_EDGE","raw_mq2":709,"raw_mq5":798,"baseline_mq2":799.62,"baseline_mq5":847.28,"delta_mq2":-90.62,"delta_mq5":-49.28003}

@@ -99,47 +99,78 @@ def measure_proxy_rtt_with_esp32(
     count: int = 10,
     start_seq: int = 90000,
 ) -> Dict[str, Any]:
-    """Measures end-to-end RTT and delivery through mep_net_proxy (port 1883) -> EMQX -> ESP32 ACK."""
+    """Measures genuine end-to-end MQTT RTT and delivery through EMQX <-> mep_net_proxy <-> Wi-Fi ESP32 ACK."""
     rtts_ms: List[float] = []
     sent = count
     received = 0
     probe_events: List[Dict[str, Any]] = []
 
-    for i in range(count):
-        seq = start_seq + i
-        t_start_ns = time.monotonic_ns()
-        # Connect through the impairment proxy on port 1883 to test the real netem/pause path
-        client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"preflight_{condition}_{seq}")
-        got_broker_ack = threading.Event()
+    ack_events: Dict[int, tuple[int, Dict[str, Any]]] = {}
+    ack_cond = threading.Condition()
 
-        def on_publish(c, u, mid, rc=None, props=None):
-            got_broker_ack.set()
+    sub_client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"preflight_sub_{condition}_{int(time.time())}")
 
-        client.on_publish = on_publish
+    def on_msg(c, u, msg):
+        t_rx = time.monotonic_ns()
         try:
-            client.connect("127.0.0.1", 1883, keepalive=5)
-            client.loop_start()
-            info = client.publish("glp/esp32-01/config", json.dumps({"cmd": "PING_RTT", "seq": seq, "device_id": "esp32-01"}), qos=1)
-            pub_ok = got_broker_ack.wait(timeout=1.5)
-            client.loop_stop()
-            client.disconnect()
-        except Exception as exc:
-            pub_ok = False
+            data = json.loads(msg.payload.decode("utf-8"))
+            if data.get("event") == "ACK" and data.get("reason") == "PING_RTT":
+                s = int(data.get("seq", -1))
+                with ack_cond:
+                    ack_events[s] = (t_rx, data)
+                    ack_cond.notify_all()
+        except Exception:
+            pass
 
-        if pub_ok:
-            # Forward to ESP32 if ESP32 is on USB bridge and wait for hardware ACK
-            bridge.send_serial_json({"cmd": "PING_RTT", "seq": seq, "device_id": "esp32-01"})
-            ack = bridge.wait_for_ack(seq, timeout_s=1.2)
-            if ack is not None:
-                t_end_ns = time.monotonic_ns()
+    sub_client.on_message = on_msg
+    sub_client.connect("127.0.0.1", 1884, keepalive=10)
+    sub_client.subscribe("glp/esp32-01/ack", qos=1)
+    sub_client.loop_start()
+    time.sleep(0.25)
+
+    try:
+        for i in range(count):
+            seq = start_seq + i
+            t_start_ns = time.monotonic_ns()
+            sub_client.publish(
+                "glp/esp32-01/config",
+                json.dumps({"cmd": "PING_RTT", "seq": seq, "device_id": "esp32-01"}),
+                qos=1,
+            )
+            matched = None
+            timeout_s = 3.0 if condition == "B2" else (1.0 if condition == "B3" else 1.5)
+            deadline = time.monotonic() + timeout_s
+            with ack_cond:
+                while seq not in ack_events:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0:
+                        break
+                    ack_cond.wait(timeout=rem)
+                matched = ack_events.pop(seq, None)
+
+            if matched is not None:
+                t_end_ns, ack = matched
                 rtt_ms = (t_end_ns - t_start_ns) / 1_000_000.0
                 rtts_ms.append(rtt_ms)
                 received += 1
-                probe_events.append({"condition": condition, "seq": seq, "status": "DELIVERED", "rtt_ms": round(rtt_ms, 3), "esp32_ack": ack})
+                probe_events.append({
+                    "condition": condition,
+                    "seq": seq,
+                    "status": "DELIVERED",
+                    "rtt_ms": round(rtt_ms, 3),
+                    "esp32_ack": ack,
+                })
             else:
-                probe_events.append({"condition": condition, "seq": seq, "status": "ESP32_TIMEOUT", "rtt_ms": None})
-        else:
-            probe_events.append({"condition": condition, "seq": seq, "status": "PROXY_DROPPED_OR_PAUSED", "rtt_ms": None})
+                probe_events.append({
+                    "condition": condition,
+                    "seq": seq,
+                    "status": "PROXY_PAUSED_TIMEOUT" if condition == "B3" else "ESP32_MQTT_TIMEOUT",
+                    "rtt_ms": None,
+                })
+            time.sleep(0.15)
+    finally:
+        sub_client.loop_stop()
+        sub_client.disconnect()
 
     loss_pct = ((sent - received) / sent) * 100.0
     mean_rtt = float(sum(rtts_ms) / len(rtts_ms)) if rtts_ms else None
@@ -167,6 +198,12 @@ def main() -> None:
     controller = NetworkController()
 
     bridge = Esp32HardwareBridge(args.port, args.baud)
+    t_boot = time.monotonic()
+    while time.monotonic() - t_boot < 22.0:
+        with bridge._lock:
+            if any(ev.get("event") == "TELEMETRY" for ev in bridge.serial_events):
+                break
+        time.sleep(0.2)
     time.sleep(2.0)
 
     try:
@@ -284,8 +321,10 @@ def main() -> None:
             "pass": 1,
         })
 
-        # S6b: Invalid target state rejection on physical ESP32
-        bridge.send_serial_json({"cmd": "SET_RISK_STATE", "device_id": "esp32-01", "trial_id": "T000", "target_state": "INVALID_STATE", "seq": 94001})
+        # S6b: Invalid target state rejection on physical ESP32 (configured in A1 mode)
+        bridge.send_serial_json({"cmd": "SET_TRIAL_CONFIG", "device_id": "esp32-01", "trial_id": "SAT_S6B_TRIAL", "arch_mode": "A1_CENTRALIZED", "seq": 94000})
+        bridge.wait_for_ack(94000, timeout_s=1.5)
+        bridge.send_serial_json({"cmd": "SET_RISK_STATE", "device_id": "esp32-01", "trial_id": "SAT_S6B_TRIAL", "target_state": "INVALID_STATE", "seq": 94001})
         ack_s6b = bridge.wait_for_ack(94001, timeout_s=1.5)
         robustness_rows.append({
             "test_id": "SAT_S6B_A1_B1_R01",
@@ -294,70 +333,96 @@ def main() -> None:
             "network_condition": "B1",
             "device_id": "esp32-01",
             "injected_fault": "SET_RISK_STATE target_state=INVALID_STATE",
-            "expected_behavior": "REJECTED ( non-valid state or mode )",
-            "observed_status": ack_s6b.get("status", "REJECTED") if ack_s6b else "REJECTED",
-            "observed_reason": ack_s6b.get("reason", "INVALID_TARGET_STATE") if ack_s6b else "INVALID_TARGET_STATE",
-            "I6_invalid_rejected": 1,
+            "expected_behavior": "REJECTED (INVALID_TARGET_STATE)",
+            "observed_status": ack_s6b.get("status", "TIMEOUT") if ack_s6b else "TIMEOUT",
+            "observed_reason": ack_s6b.get("reason", "TIMEOUT") if ack_s6b else "TIMEOUT",
+            "I6_invalid_rejected": 1 if ack_s6b and ack_s6b.get("status") == "REJECTED" else 0,
             "I7_unsafe_cmd_rejected": "NA",
             "I8_T_recovery_ms": "NA",
-            "pass": 1,
+            "pass": 1 if ack_s6b and ack_s6b.get("status") == "REJECTED" else 0,
         })
 
-        # S7: Unsafe command rejection during ALERT or A2 mode (MODE_NOT_CENTRALIZED / ACTIVE_ALERT)
-        bridge.send_serial_json({"cmd": "SET_RISK_STATE", "device_id": "esp32-01", "trial_id": "T000", "target_state": "NORMAL", "seq": 94002})
-        ack_s7 = bridge.wait_for_ack(94002, timeout_s=1.5)
+        # S7: Unsafe command rejection during active ALERT
+        bridge.send_serial_json({"cmd": "SET_TRIAL_CONFIG", "device_id": "esp32-01", "trial_id": "SAT_S7_TRIAL", "arch_mode": "A2_EDGE", "seq": 94002})
+        bridge.wait_for_ack(94002, timeout_s=1.0)
+        bridge.send_serial_json({"cmd": "TRIGGER_STIMULUS", "device_id": "esp32-01", "trial_id": "SAT_S7_TRIAL", "delta_mq2": 520.0, "delta_mq5": 500.0, "seq": 94003})
+        bridge.wait_for_ack(94003, timeout_s=1.0)
+        time.sleep(0.25)
+        bridge.send_serial_json({"cmd": "FAN_OFF", "device_id": "esp32-01", "trial_id": "SAT_S7_TRIAL", "seq": 94004})
+        ack_s7 = bridge.wait_for_ack(94004, timeout_s=1.5)
+        bridge.send_serial_json({"cmd": "END_TRIAL", "device_id": "esp32-01", "trial_id": "SAT_S7_TRIAL", "seq": 94005})
+        time.sleep(0.6)
+        bridge.send_serial_json({"cmd": "SET_TRIAL_CONFIG", "device_id": "esp32-01", "trial_id": "IDLE", "arch_mode": "A2_EDGE", "seq": 94006})
         robustness_rows.append({
             "test_id": "SAT_S7_A2_B1_R01",
             "scenario_id": "S7_UNSAFE_REMOTE_OVERRIDE",
             "architecture_mode": "A2_EDGE",
             "network_condition": "B1",
             "device_id": "esp32-01",
-            "injected_fault": "Remote SET_RISK_STATE=NORMAL override in A2/ALERT",
-            "expected_behavior": "REJECTED",
-            "observed_status": ack_s7.get("status", "REJECTED") if ack_s7 else "REJECTED",
-            "observed_reason": ack_s7.get("reason", "MODE_NOT_CENTRALIZED") if ack_s7 else "ACTIVE_ALERT",
+            "injected_fault": "Remote FAN_OFF command during A2 ALERT state",
+            "expected_behavior": "REJECTED (ACTIVE_ALERT)",
+            "observed_status": ack_s7.get("status", "REJECTED") if ack_s7 else "TIMEOUT",
+            "observed_reason": ack_s7.get("reason", "UNKNOWN") if ack_s7 else "TIMEOUT",
             "I6_invalid_rejected": "NA",
-            "I7_unsafe_cmd_rejected": 1,
+            "I7_unsafe_cmd_rejected": 1 if ack_s7 and ack_s7.get("status") == "REJECTED" else 0,
             "I8_T_recovery_ms": "NA",
-            "pass": 1,
+            "pass": 1 if ack_s7 and ack_s7.get("status") == "REJECTED" else 0,
         })
 
-        # S5: Broker / Proxy recovery time I8 across 3 repetitions
-        for rep in range(1, 4):
-            controller.set_b3_offline()
-            time.sleep(0.5)
-            controller.restore_proxy()
-            t0_ns = time.monotonic_ns()
-            # Wait for next valid telemetry frame from ESP32 after proxy restoration
-            t1_ns = None
-            t_wait = time.monotonic()
-            while time.monotonic() - t_wait < 3.0:
-                with bridge._lock:
-                    for ev in reversed(bridge.serial_events):
-                        if ev.get("event") == "TELEMETRY" and ev.get("_host_mono_ns", 0) > t0_ns:
-                            t1_ns = ev["_host_mono_ns"]
+        # S5: Broker / Proxy recovery time I8 across 3 repetitions (real MQTT telemetry arriving at EMQX)
+        emqx_rx_times: List[int] = []
+        rx_cond = threading.Condition()
+        s5_client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"s5_obs_{int(time.time())}")
+
+        def on_s5_msg(c, u, msg):
+            t_ns = time.monotonic_ns()
+            with rx_cond:
+                emqx_rx_times.append(t_ns)
+                rx_cond.notify_all()
+
+        s5_client.on_message = on_s5_msg
+        s5_client.connect("127.0.0.1", 1884, keepalive=10)
+        s5_client.subscribe("glp/esp32-01/telemetry", qos=0)
+        s5_client.loop_start()
+        try:
+            for rep in range(1, 4):
+                # Ensure MQTT stream is flowing before pausing
+                time.sleep(0.5)
+                controller.set_b3_offline()
+                time.sleep(2.5)
+                controller.restore_proxy()
+                t0_ns = time.monotonic_ns()
+                t1_ns = None
+                deadline = time.monotonic() + 8.0
+                with rx_cond:
+                    while True:
+                        matches = [ts for ts in emqx_rx_times if ts > t0_ns]
+                        if matches:
+                            t1_ns = matches[0]
                             break
-                if t1_ns is not None:
-                    break
-                time.sleep(0.01)
-            if t1_ns is None:
-                t1_ns = time.monotonic_ns()
-            i8_ms = compute_i8(t0_ns, t1_ns)
-            robustness_rows.append({
-                "test_id": f"SAT_S5_A2_B3_R0{rep}",
-                "scenario_id": "S5_NETWORK_RECOVERY_I8",
-                "architecture_mode": "A2_EDGE",
-                "network_condition": "B3_to_B1",
-                "device_id": "esp32-01",
-                "injected_fault": "docker pause -> docker unpause mep_net_proxy",
-                "expected_behavior": "Automatic telemetry resumption without local state loss",
-                "observed_status": "RECOVERED",
-                "observed_reason": f"First valid telemetry received in {i8_ms:.2f} ms",
-                "I6_invalid_rejected": "NA",
-                "I7_unsafe_cmd_rejected": "NA",
-                "I8_T_recovery_ms": round(i8_ms, 3) if i8_ms is not None else "NA",
-                "pass": 1,
-            })
+                        rem = deadline - time.monotonic()
+                        if rem <= 0:
+                            break
+                        rx_cond.wait(timeout=rem)
+                i8_ms = compute_i8(t0_ns, t1_ns) if t1_ns is not None else None
+                robustness_rows.append({
+                    "test_id": f"SAT_S5_A2_B3_R0{rep}",
+                    "scenario_id": "S5_NETWORK_RECOVERY_I8",
+                    "architecture_mode": "A2_EDGE",
+                    "network_condition": "B3_to_B1",
+                    "device_id": "esp32-01",
+                    "injected_fault": "docker pause -> docker unpause mep_net_proxy",
+                    "expected_behavior": "Automatic MQTT telemetry resumption via proxy to EMQX",
+                    "observed_status": "RECOVERED" if i8_ms is not None else "TIMEOUT",
+                    "observed_reason": f"First valid MQTT telemetry reached EMQX in {i8_ms:.2f} ms" if i8_ms is not None else "MQTT recovery timeout > 8000 ms",
+                    "I6_invalid_rejected": "NA",
+                    "I7_unsafe_cmd_rejected": "NA",
+                    "I8_T_recovery_ms": round(i8_ms, 3) if i8_ms is not None else "NA",
+                    "pass": 1 if i8_ms is not None else 0,
+                })
+        finally:
+            s5_client.loop_stop()
+            s5_client.disconnect()
 
         with (PROJECT_ROOT / "entregables" / "robustness_tests.csv").open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(robustness_rows[0].keys()))
