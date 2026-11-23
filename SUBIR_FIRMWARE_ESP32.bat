@@ -9,7 +9,7 @@ echo =====================================================================
 echo.
 
 set "PIO_BIN="
-if exist ".venv\Scripts\platformio.exe" set "PIO_BIN=.venv\Scripts\platformio.exe"
+if exist "%~dp0.venv\Scripts\platformio.exe" set "PIO_BIN=%~dp0.venv\Scripts\platformio.exe"
 if not defined PIO_BIN (
     where platformio >nul 2>&1
     if !errorlevel! equ 0 set "PIO_BIN=platformio"
@@ -20,10 +20,10 @@ if not defined PIO_BIN (
 )
 
 if not defined PIO_BIN (
-    if exist ".venv\Scripts\python.exe" (
+    if exist "%~dp0.venv\Scripts\python.exe" (
         echo [INFO] PlatformIO no esta en .venv. Instalando automaticamente...
-        ".venv\Scripts\python.exe" -m pip install -q platformio
-        if exist ".venv\Scripts\platformio.exe" set "PIO_BIN=.venv\Scripts\platformio.exe"
+        "%~dp0.venv\Scripts\python.exe" -m pip install -q platformio
+        if exist "%~dp0.venv\Scripts\platformio.exe" set "PIO_BIN=%~dp0.venv\Scripts\platformio.exe"
     )
 )
 
@@ -42,10 +42,10 @@ echo Conecta tu placa ESP32 por cable USB a cualquier puerto (COM3, COM4, COM5, 
 echo PlatformIO escaneara y detectara el puerto serie automaticamente.
 echo.
 echo Compilando firmware y subiendo al ESP32 (entorno esp32dev)...
-cd firmware
+cd /d "%~dp0firmware"
 call "!PIO_BIN!" run -e esp32dev -t upload
 set "UPLOAD_CODE=!errorlevel!"
-cd ..
+cd /d "%~dp0"
 
 echo.
 if !UPLOAD_CODE! equ 0 (

@@ -91,6 +91,7 @@ class MobileBackendState:
         self.lock = threading.Lock()
         self.serial_port = serial_port
         self.baud = baud
+        self.port = 8100
         self.lan_ip = get_lan_ip()
         self.controller = NetworkController() if NetworkController is not None else None
         self.network_condition = "B1"
@@ -549,6 +550,12 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         if p == "/manifest.json":
             self._send_file(PROJECT_ROOT / "mobile_app" / "manifest.json", "application/manifest+json; charset=utf-8")
             return
+        if p == "/sw.js":
+            self._send_file(PROJECT_ROOT / "mobile_app" / "sw.js", "application/javascript; charset=utf-8")
+            return
+        if p in ("/icon-192.png", "/icon-512.png"):
+            self._send_file(PROJECT_ROOT / "mobile_app" / p.lstrip("/"), "image/png")
+            return
         if p == "/api/state":
             with STATE.lock:
                 payload = {
@@ -560,7 +567,7 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
                         "replay_mode": STATE.replay_mode,
                         "mqtt_emqx": STATE.mqtt_connected and STATE.network_condition != "B3",
                         "ble_direct_fallback": STATE.ble_ready,
-                        "lan_url": f"http://{STATE.lan_ip}:8090",
+                        "lan_url": f"http://{STATE.lan_ip}:{STATE.port}",
                         "ws_mqtt_url": f"ws://{STATE.lan_ip}:8083/mqtt",
                     },
                 }
@@ -626,6 +633,7 @@ def main() -> None:
     STATE.serial_port = args.serial_port
     server = bind_free_server(args.port)
     port = server.server_address[1]
+    STATE.port = port
     STATE.start()
     if not args.no_browser and not os.environ.get("MEP_NO_BROWSER"):
         threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}")).start()

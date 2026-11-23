@@ -200,6 +200,7 @@
       </div>
       <div class="badge-row">
         <span id="badge-mqtt" class="pill active">MQTT EMQX</span>
+        <button id="btn-audio" class="pill" onclick="toggleAudio()" style="background:#1e293b;cursor:pointer;">🔊 Alarma: ON</button>
         <span id="badge-ble" class="pill ble">BLE / Local OK</span>
       </div>
     </header>
@@ -362,6 +363,60 @@
   <script>
     let allTrials = [];
     let chartHistory = [];
+    let audioCtx = null;
+    let audioEnabled = true;
+    let failedPolls = 0;
+    let lastAlertSoundTime = 0;
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('btn-audio');
+      if (audioEnabled) {
+        btn.textContent = '🔊 Alarma: ON';
+        btn.style.color = '#38bdf8';
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } else {
+        btn.textContent = '🔇 Alarma: MUTE';
+        btn.style.color = '#94a3b8';
+      }
+    }
+
+    function triggerPhoneAlertSound(level) {
+      if (!audioEnabled) return;
+      const now = Date.now();
+      if (now - lastAlertSoundTime < 600) return; // limit frequency
+      lastAlertSoundTime = now;
+
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = level === 'ALERT' ? 'sawtooth' : 'sine';
+        const ctxTime = audioCtx.currentTime;
+        const freq = level === 'ALERT' ? 950 : 600;
+        osc.frequency.setValueAtTime(freq, ctxTime);
+        if (level === 'ALERT') {
+          osc.frequency.exponentialRampToValueAtTime(1400, ctxTime + 0.18);
+          osc.frequency.exponentialRampToValueAtTime(950, ctxTime + 0.35);
+        }
+        gain.gain.setValueAtTime(level === 'ALERT' ? 0.25 : 0.12, ctxTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctxTime + 0.38);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(ctxTime);
+        osc.stop(ctxTime + 0.4);
+      } catch (e) {}
+    }
 
     function switchTab(tab, btn) {
       document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
@@ -373,7 +428,9 @@
     async function fetchState() {
       try {
         const res = await fetch('/api/state');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
+        failedPolls = 0;
         const t = data.telemetry;
         chartHistory = data.history || [];
 
@@ -394,6 +451,10 @@
         document.getElementById('val-gpio26').style.color = t.gpio26_mitigation === 1 ? '#4ade80' : '#f8fafc';
         document.getElementById('val-channel').textContent = t.channel;
         document.getElementById('val-seq').textContent = '#' + t.seq;
+
+        if (t.risk_level === 'ALERT' || t.risk_level === 'WARNING') {
+          triggerPhoneAlertSound(t.risk_level);
+        }
 
         const mqttBadge = document.getElementById('badge-mqtt');
         if (t.network_condition === 'B3') {
@@ -416,7 +477,18 @@
         ).join('');
 
         drawChart();
-      } catch (e) {}
+      } catch (e) {
+        failedPolls++;
+        if (failedPolls >= 3) {
+          const banner = document.getElementById('risk-banner');
+          banner.className = 'status-banner WARNING';
+          document.getElementById('risk-value').textContent = 'DESCONECTADO';
+          document.getElementById('risk-sub').textContent = '⚠️ Sin enlace con el servidor / Datos desactualizados';
+          const mqttBadge = document.getElementById('badge-mqtt');
+          mqttBadge.textContent = 'OFFLINE';
+          mqttBadge.className = 'pill offline';
+        }
+      }
     }
 
     function drawChart() {
@@ -512,6 +584,14 @@
     fetchState();
     fetchReports();
     setInterval(fetchState, 600);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => {
+          console.log('SW registration error:', err);
+        });
+      });
+    }
   </script>
 </body>
 </html>

@@ -11,10 +11,15 @@ import shutil
 import zipfile
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-OUT_DIRS = [
-    Path(r"C:\Users\Diego\Downloads"),
-    Path(r"C:\Users\Diego\Downloads\sensor"),
+USER_DOWNLOADS = Path.home() / "Downloads"
+ARTIFACTS_DIR = Path(r"C:\Users\villa\.gemini\antigravity\brain\c05c84a1-4eae-4341-995c-5fddcc6081d5")
+PRIMARY_OUT = PROJECT_ROOT / "entregables"
+EXTRA_OUT_DIRS = [
+    ARTIFACTS_DIR,
+    USER_DOWNLOADS,
 ]
+
+
 
 SKIP_PARTS = {".git", ".venv", ".pio", "__pycache__", "node_modules"}
 SKIP_NAMES = {"mep_config_local.h", "GLPIoT_Evidencia_Experimental_Final.zip", "MEP_GLP_IoT_Completo.zip"}
@@ -175,17 +180,33 @@ def build_full_repo_zip(dest_zip: Path) -> None:
 
 
 def main() -> None:
-    fav_primary = OUT_DIRS[0] / "GLPIoT_Evidencia_Experimental_Final.zip"
+    PRIMARY_OUT.mkdir(parents=True, exist_ok=True)
+    fav_primary = PRIMARY_OUT / "GLPIoT_Evidencia_Experimental_Final.zip"
     build_favian_zip(fav_primary)
-    fav_copy = OUT_DIRS[1] / "GLPIoT_Evidencia_Experimental_Final.zip"
-    shutil.copy2(fav_primary, fav_copy)
-    print(f"[+] Built {fav_primary} ({fav_primary.stat().st_size:,} bytes) + copied to {fav_copy}")
+    print(f"[+] Built {fav_primary} ({fav_primary.stat().st_size:,} bytes)")
 
-    full_primary = OUT_DIRS[0] / "MEP_GLP_IoT_Completo.zip"
+    for out_d in EXTRA_OUT_DIRS:
+        try:
+            out_d.mkdir(parents=True, exist_ok=True)
+            dst = out_d / "GLPIoT_Evidencia_Experimental_Final.zip"
+            shutil.copy2(fav_primary, dst)
+            print(f"[+] Copied to {dst}")
+        except Exception as e:
+            print(f"[!] Could not copy to {out_d}: {e}")
+
+    full_primary = PRIMARY_OUT / "MEP_GLP_IoT_Completo.zip"
     build_full_repo_zip(full_primary)
-    full_copy = OUT_DIRS[1] / "MEP_GLP_IoT_Completo.zip"
-    shutil.copy2(full_primary, full_copy)
-    print(f"[+] Built {full_primary} ({full_primary.stat().st_size:,} bytes) + copied to {full_copy}")
+    print(f"[+] Built {full_primary} ({full_primary.stat().st_size:,} bytes)")
+
+    for out_d in EXTRA_OUT_DIRS:
+        try:
+            out_d.mkdir(parents=True, exist_ok=True)
+            dst = out_d / "MEP_GLP_IoT_Completo.zip"
+            shutil.copy2(full_primary, dst)
+            print(f"[+] Copied to {dst}")
+        except Exception as e:
+            print(f"[!] Could not copy to {out_d}: {e}")
+
 
 
 if __name__ == "__main__":
