@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: mep-glp-iot
+    runtime: python
+    plan: free
+    buildCommand: "echo 'Zero-dependency Python stdlib server'"
+    startCommand: "python mobile_app/server.py --no-browser"
+    healthCheckPath: /healthz
+    envVars:
+      - key: MEP_NO_BROWSER
+        value: "1"
+      - key: PYTHON_VERSION
+        value: "3.11.11"

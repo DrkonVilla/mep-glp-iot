@@ -540,10 +540,26 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_HEAD(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         p = parsed.path
 
+        if p == "/healthz":
+            self._send_json({"ok": True, "replay_mode": STATE.replay_mode})
+            return
+        if p == "/.well-known/assetlinks.json":
+            assetlinks = PROJECT_ROOT / "mobile_app" / "assetlinks.json"
+            if assetlinks.exists():
+                self._send_file(assetlinks, "application/json; charset=utf-8")
+            else:
+                self._send_json([])
+            return
         if p in ("/", "/index.html"):
             self._send_file(PROJECT_ROOT / "mobile_app" / "index.html", "text/html; charset=utf-8")
             return
@@ -624,8 +640,9 @@ def bind_free_server(preferred: int) -> ThreadingHTTPServer:
 
 def main() -> None:
     import argparse
+    default_port = int(os.environ.get("PORT", "8100"))
     parser = argparse.ArgumentParser(description="MEP GLP-IoT Mobile App Server")
-    parser.add_argument("--port", type=int, default=8100)
+    parser.add_argument("--port", type=int, default=default_port)
     parser.add_argument("--serial-port", type=str, default="COM5")
     parser.add_argument("--no-browser", action="store_true", help="No abrir el navegador automaticamente")
     args = parser.parse_args()
@@ -635,7 +652,8 @@ def main() -> None:
     port = server.server_address[1]
     STATE.port = port
     STATE.start()
-    if not args.no_browser and not os.environ.get("MEP_NO_BROWSER"):
+    is_headless = bool(args.no_browser or os.environ.get("MEP_NO_BROWSER") or os.environ.get("RENDER"))
+    if not is_headless:
         threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}")).start()
 
     lan_ip = get_lan_ip()
