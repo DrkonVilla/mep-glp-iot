@@ -528,7 +528,7 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _send_file(self, path: Path, content_type: str) -> None:
+    def _send_file(self, path: Path, content_type: str, head_only: bool = False) -> None:
         if not path.exists():
             self.send_error(404, "File not found")
             return
@@ -538,11 +538,37 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if not head_only:
+            self.wfile.write(body)
+
+    def _serve_static(self, p: str, head_only: bool = False) -> bool:
+        if p in ("/", "/index.html"):
+            self._send_file(PROJECT_ROOT / "mobile_app" / "index.html", "text/html; charset=utf-8", head_only=head_only)
+            return True
+        if p == "/manifest.json":
+            self._send_file(PROJECT_ROOT / "mobile_app" / "manifest.json", "application/manifest+json; charset=utf-8", head_only=head_only)
+            return True
+        if p == "/sw.js":
+            self._send_file(PROJECT_ROOT / "mobile_app" / "sw.js", "application/javascript; charset=utf-8", head_only=head_only)
+            return True
+        if p in ("/icon-192.png", "/icon-512.png"):
+            self._send_file(PROJECT_ROOT / "mobile_app" / p.lstrip("/"), "image/png", head_only=head_only)
+            return True
+        if p == "/.well-known/assetlinks.json":
+            assetlinks = PROJECT_ROOT / "mobile_app" / "assetlinks.json"
+            if assetlinks.exists():
+                self._send_file(assetlinks, "application/json; charset=utf-8", head_only=head_only)
+            else:
+                self._send_json([])
+            return True
+        return False
 
     def do_HEAD(self) -> None:
+        parsed = urlparse(self.path)
+        if self._serve_static(parsed.path, head_only=True):
+            return
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
 
@@ -553,24 +579,7 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         if p == "/healthz":
             self._send_json({"ok": True, "replay_mode": STATE.replay_mode})
             return
-        if p == "/.well-known/assetlinks.json":
-            assetlinks = PROJECT_ROOT / "mobile_app" / "assetlinks.json"
-            if assetlinks.exists():
-                self._send_file(assetlinks, "application/json; charset=utf-8")
-            else:
-                self._send_json([])
-            return
-        if p in ("/", "/index.html"):
-            self._send_file(PROJECT_ROOT / "mobile_app" / "index.html", "text/html; charset=utf-8")
-            return
-        if p == "/manifest.json":
-            self._send_file(PROJECT_ROOT / "mobile_app" / "manifest.json", "application/manifest+json; charset=utf-8")
-            return
-        if p == "/sw.js":
-            self._send_file(PROJECT_ROOT / "mobile_app" / "sw.js", "application/javascript; charset=utf-8")
-            return
-        if p in ("/icon-192.png", "/icon-512.png"):
-            self._send_file(PROJECT_ROOT / "mobile_app" / p.lstrip("/"), "image/png")
+        if self._serve_static(p, head_only=False):
             return
         if p == "/api/state":
             with STATE.lock:
