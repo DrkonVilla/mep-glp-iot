@@ -1,13 +1,13 @@
 {
   "id": "/",
-  "name": "MEP GLP-IoT Mobile Monitor",
+  "name": "MEP GLP-IoT · Seguridad GLP",
   "short_name": "MEP GLP-IoT",
-  "description": "Aplicacion movil de monitoreo, consulta, reportes y configuracion para el sistema IoT Edge-Autonomo de deteccion y mitigacion de fugas de GLP (UNT).",
+  "description": "Monitor móvil de seguridad para detección y mitigación autónoma de fugas de GLP en cocina comercial (UNT).",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0b0f19",
-  "theme_color": "#0284c7",
+  "background_color": "#f4f6f8",
+  "theme_color": "#ffffff",
   "orientation": "portrait",
   "icons": [
     {

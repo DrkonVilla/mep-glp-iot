@@ -77,10 +77,8 @@ def find_serial_port(preferred: str = "COM5") -> Optional[str]:
         # 2. Match any common ESP32 USB-UART chipset (Silicon Labs, CH340, FTDI, Prolific, etc.)
         for p in ports:
             blob = f"{p.device} {p.description or ''} {getattr(p, 'manufacturer', '') or ''}".lower()
-            if any(k in blob for k in ("cp210", "ch340", "ch341", "usb", "uart", "esp32", "ftdi", "silicon labs", "prolific", "serial")):
+            if any(k in blob for k in ("cp210", "ch340", "ch341", "usb", "esp32", "ftdi", "silicon labs", "prolific")):
                 return p.device
-        # 3. Fallback: if any serial COM port exists on this machine, select it automatically
-        return ports[0].device
     except Exception:
         pass
     return None
@@ -519,11 +517,17 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         pass
 
+    def _send_cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, HEAD, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept")
+
     def _send_json(self, data: Any, status: int = 200) -> None:
         body = json.dumps(data).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self._send_cors_headers()
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -535,7 +539,9 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         body = path.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", content_type)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if path.suffix.lower() in (".html", ".js", ".json"):
+            self.send_header("Cache-Control", "no-cache, must-revalidate")
+        self._send_cors_headers()
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if not head_only:
@@ -563,13 +569,20 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
             return True
         return False
 
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._send_cors_headers()
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_HEAD(self) -> None:
         parsed = urlparse(self.path)
         if self._serve_static(parsed.path, head_only=True):
             return
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._send_cors_headers()
         self.end_headers()
 
     def do_GET(self) -> None:
@@ -583,12 +596,20 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
             return
         if p == "/api/state":
             with STATE.lock:
+                server_mode = (
+                    "HARDWARE_LIVE"
+                    if STATE.serial_connected
+                    else ("MQTT_LIVE" if STATE.mqtt_connected else "DEMO_REPLAY")
+                )
                 payload = {
                     "telemetry": dict(STATE.latest_telemetry),
                     "history": list(STATE.history[-45:]),
                     "events": list(STATE.events_log[:25]),
                     "connections": {
                         "serial_com5": STATE.serial_connected,
+                        "active_serial_port": STATE.active_serial_port,
+                        "fan_actuator": "GPIO26 (Ventilador 5V NPN)",
+                        "server_mode": server_mode,
                         "replay_mode": STATE.replay_mode,
                         "mqtt_emqx": STATE.mqtt_connected and STATE.network_condition != "B3",
                         "ble_direct_fallback": STATE.ble_ready,

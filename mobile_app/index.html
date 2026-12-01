@@ -2,276 +2,1131 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b0f19" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="/manifest.json" />
-  <title>MEP GLP-IoT — App Móvil</title>
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <title>MEP GLP-IoT · Seguridad GLP</title>
   <style>
     :root {
-      --bg: #0b0f19;
-      --card: #111827;
-      --card-border: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #0284c7;
-      --accent-light: #38bdf8;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --alert: #ef4444;
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --brand: #0f172a;
+      --primary: #0369a1;
+      --primary-soft: #e0f2fe;
+
+      --ok-text: #047857;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+
+      --warn-text: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+
+      --alert-text: #b91c1c;
+      --alert-bg: #fef2f2;
+      --alert-border: #fecaca;
+      --alert-bar: #dc2626;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body {
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      padding-bottom: 76px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      overscroll-behavior-y: none;
+      -webkit-font-smoothing: antialiased;
     }
-    .app-shell {
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 14px;
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
     }
-    header {
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      height: calc(56px + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) 16px 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 14px;
-      background: linear-gradient(135deg, #0f172a, #1e293b);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      margin-bottom: 12px;
+      gap: 10px;
     }
-    .brand h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; color: #fff; }
-    .brand p { font-size: 0.72rem; color: var(--muted); }
-    .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
-    .pill {
-      font-size: 0.68rem;
-      font-weight: 600;
-      padding: 4px 8px;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--brand);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-text p {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .link-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
       border-radius: 999px;
-      background: #1e293b;
-      color: var(--muted);
-      border: 1px solid #334155;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
     }
-    .pill.active { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-color: #22c55e; }
-    .pill.ble { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: #0284c7; }
-    .pill.offline { background: rgba(239, 68, 68, 0.18); color: #f87171; border-color: #ef4444; }
 
-    .status-banner {
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 12px;
-      text-align: center;
-      transition: all 0.25s ease;
-      border: 2px solid var(--ok);
-      background: radial-gradient(circle at top, rgba(34,197,94,0.18), #111827 75%);
+    .link-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
     }
-    .status-banner.WARNING {
-      border-color: var(--warn);
-      background: radial-gradient(circle at top, rgba(245,158,11,0.25), #111827 75%);
-    }
-    .status-banner.ALERT {
-      border-color: var(--alert);
-      background: radial-gradient(circle at top, rgba(239,68,68,0.35), #111827 75%);
-      animation: pulseAlert 1s infinite alternate;
-    }
-    @keyframes pulseAlert {
-      from { box-shadow: 0 0 8px rgba(239,68,68,0.4); }
-      to { box-shadow: 0 0 24px rgba(239,68,68,0.9); }
-    }
-    .status-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
-    .status-value { font-size: 1.9rem; font-weight: 800; margin: 4px 0; }
-    .status-sub { font-size: 0.78rem; color: #cbd5e1; }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 12px;
+    .link-pill.live {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: var(--ok-border);
     }
-    .card-title {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--accent-light);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
+
+    .link-pill.live .dot {
+      background: var(--ok-text);
+    }
+
+    .link-pill.sim {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #bae6fd;
+    }
+
+    .link-pill.sim .dot {
+      background: var(--primary);
+    }
+
+    .link-pill.offline {
+      background: var(--alert-bg);
+      color: var(--alert-text);
+      border-color: var(--alert-border);
+    }
+
+    .link-pill.offline .dot {
+      background: var(--alert-bar);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      display: inline-flex;
       align-items: center;
+      justify-content: center;
+      cursor: pointer;
     }
-    .sensor-val { font-size: 1.55rem; font-weight: 800; color: #fff; }
-    .sensor-meta { font-size: 0.72rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
-    .delta-tag {
-      display: inline-block;
-      margin-top: 6px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-size: 0.75rem;
+
+    .icon-btn.muted {
+      color: var(--text-muted);
+      background: var(--surface-subtle);
+    }
+
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px 14px calc(76px + env(safe-area-inset-bottom));
+    }
+
+    .tab-view {
+      display: none;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 13px;
       font-weight: 700;
-      background: #1e293b;
-      color: #38bdf8;
+      color: var(--text);
+      letter-spacing: -0.01em;
     }
 
-    canvas { width: 100%; height: 130px; background: #090d16; border-radius: 10px; border: 1px solid #1e293b; }
+    .card-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
 
+    /* Status hero banner */
+    .status-hero {
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      border: 1px solid var(--ok-border);
+      border-left: 5px solid var(--ok-text);
+      background: var(--ok-bg);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .status-hero.WARNING {
+      border-color: var(--warn-border);
+      border-left-color: var(--warn-text);
+      background: var(--warn-bg);
+    }
+
+    .status-hero.ALERT {
+      border-color: var(--alert-border);
+      border-left-color: var(--alert-bar);
+      background: var(--alert-bg);
+    }
+
+    .status-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+
+    .status-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #ffffff;
+      border: 1px solid var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .status-hero.WARNING .status-icon {
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .status-hero.ALERT .status-icon {
+      border-color: var(--alert-border);
+      color: var(--alert-bar);
+    }
+
+    .status-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ok-text);
+    }
+
+    .status-hero.WARNING .status-eyebrow { color: var(--warn-text); }
+    .status-hero.ALERT .status-eyebrow { color: var(--alert-text); }
+
+    .status-headline {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin-top: 1px;
+    }
+
+    .status-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .status-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      color: var(--text-secondary);
+    }
+
+    /* Actuator + emergency strip */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .act-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .act-card.active {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+    }
+
+    .act-card.alarm-active {
+      border-color: var(--alert-border);
+      background: var(--alert-bg);
+    }
+
+    .act-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .act-card.active .act-icon {
+      background: #ffffff;
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+
+    .act-card.alarm-active .act-icon {
+      background: #ffffff;
+      border-color: var(--alert-border);
+      color: var(--alert-bar);
+    }
+
+    .spin-fan {
+      animation: spinFan 0.9s linear infinite;
+    }
+
+    @keyframes spinFan {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .act-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .act-state {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Emergency collapsible / strip */
+    .emergency-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .emergency-card.alert-open {
+      border-color: var(--alert-border);
+    }
+
+    .emergency-summary {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .emergency-body {
+      display: none;
+      padding: 0 14px 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .emergency-card.open .emergency-body {
+      display: block;
+    }
+
+    .step-list {
+      margin: 10px 0 12px 18px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .step-list li {
+      margin-bottom: 4px;
+    }
+
+    .call-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--alert-bar);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: none;
+      border: none;
+    }
+
+    /* Sensor cards */
+    .sensor-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .sensor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .sensor-zone {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sensor-pin {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .sensor-reading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .sensor-delta {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .sensor-pct {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .bar-track {
+      position: relative;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      margin: 8px 0 7px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--ok-text);
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.2s ease;
+    }
+
+    .bar-fill.warn { background: #d97706; }
+    .bar-fill.alert { background: var(--alert-bar); }
+
+    .bar-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(15, 23, 42, 0.35);
+    }
+
+    .sensor-foot {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Chart */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 150px;
+    }
+
+    canvas#live-chart {
+      width: 100%;
+      height: 150px;
+      display: block;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    /* KV rows */
     .kv-row {
       display: flex;
       justify-content: space-between;
-      font-size: 0.8rem;
-      padding: 7px 0;
-      border-bottom: 1px solid #1e293b;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
     }
-    .kv-row:last-child { border-bottom: none; }
-    .kv-key { color: var(--muted); }
-    .kv-val { font-weight: 600; color: #f1f5f9; text-align: right; }
 
-    .btn-group { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-    .btn {
-      flex: 1;
-      min-width: 85px;
-      padding: 10px 10px;
+    .kv-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .kv-key { color: var(--text-secondary); }
+    .kv-val { font-weight: 600; color: var(--text); text-align: right; }
+
+    /* Segmented & action buttons */
+    .segmented {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 4px;
       border-radius: 10px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
+    }
+
+    .seg-btn {
+      flex: 1;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 8px 6px;
+      border-radius: 7px;
+      font-size: 12px;
       font-weight: 600;
-      font-size: 0.78rem;
       cursor: pointer;
       text-align: center;
-      transition: 0.15s;
     }
-    .btn:active { transform: scale(0.97); }
-    .btn.selected { background: var(--accent); border-color: var(--accent-light); color: #fff; }
-    .btn.ble-btn { background: linear-gradient(135deg, #0369a1, #0284c7); border-color: #38bdf8; }
 
-    .tab-view { display: none; }
-    .tab-view.active { display: block; }
+    .seg-btn.selected {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
 
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1;
+      min-width: 92px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:active { background: var(--surface-subtle); }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #ffffff; }
+    .btn.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .btn.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .btn.danger { background: var(--alert-bg); border-color: var(--alert-border); color: var(--alert-text); }
+
+    .input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+
+    .input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .helper {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .toast {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: none;
+    }
+
+    .toast.show { display: block; }
+
+    /* History list */
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+    }
+
+    .fpill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .fpill.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #ffffff;
+    }
+
+    .event-list {
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .event-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .event-item:last-child { border-bottom: none; }
+
+    .ev-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+      background: #94a3b8;
+    }
+
+    .ev-dot.ALERT { background: var(--alert-bar); }
+    .ev-dot.WARNING { background: #d97706; }
+    .ev-dot.NORMAL { background: var(--ok-text); }
+
+    .ev-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .ev-msg {
+      font-size: 12.5px;
+      color: var(--text);
+      margin-top: 1px;
+    }
+
+    /* Study KPIs and table */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+    }
+
+    .kpi-num {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      color: var(--text-secondary);
+      font-weight: 700;
+      background: var(--surface-subtle);
+    }
+
+    /* Bottom navigation */
     .bottom-nav {
       position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(10px);
-      border-top: 1px solid #1e293b;
-      display: flex;
-      justify-content: space-around;
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 8px 4px 12px;
-      z-index: 100;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 95;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     }
+
+    .bottom-nav-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
     .nav-item {
-      background: none;
       border: none;
-      color: var(--muted);
-      font-size: 0.7rem;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
       font-weight: 600;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 3px;
+      padding: 5px 4px;
+      border-radius: 8px;
       cursor: pointer;
-      padding: 4px 10px;
-      border-radius: 10px;
     }
-    .nav-item.active { color: var(--accent-light); background: rgba(2, 132, 199, 0.15); }
-    .nav-icon { font-size: 1.15rem; }
 
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
-    th, td { padding: 6px 5px; border-bottom: 1px solid #1e293b; text-align: left; }
-    th { color: var(--accent-light); font-weight: 700; }
-    .event-list { max-height: 210px; overflow-y: auto; font-size: 0.73rem; }
-    .event-item { padding: 6px 0; border-bottom: 1px solid #1e293b; }
-    .event-time { color: var(--accent-light); font-family: monospace; margin-right: 6px; }
+    .nav-item.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <header>
-      <div class="brand">
-        <h1>MEP GLP-IoT Mobile</h1>
-        <p>Nodo Físico: <span id="hdr-device">esp32-01</span> (UNT)</p>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <path d="m9 12 2 2 4-4"></path>
+        </svg>
       </div>
-      <div class="badge-row">
-        <span id="badge-mqtt" class="pill active">MQTT EMQX</span>
-        <button id="btn-audio" class="pill" onclick="toggleAudio()" style="background:#1e293b;cursor:pointer;">🔊 Alarma: ON</button>
-        <span id="badge-ble" class="pill ble">BLE / Local OK</span>
+      <div class="brand-text">
+        <h1>MEP GLP-IoT</h1>
+        <p id="hdr-sub">Cocina Comercial · esp32-01</p>
       </div>
-    </header>
+    </div>
+    <div class="top-actions">
+      <span id="badge-conn" class="link-pill sim"><span class="dot"></span><span id="badge-conn-text">Conectando</span></span>
+      <button id="btn-audio" class="icon-btn" onclick="toggleAudio()" title="Activar o silenciar sirena en el teléfono" aria-label="Alarma sonora">
+        <svg id="icon-audio-on" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-audio-off" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
 
-    <!-- TAB 1: MONITOR EN VIVO -->
-    <section id="tab-monitor" class="tab-view active">
-      <div id="risk-banner" class="status-banner">
-        <div class="status-label">Estado del Lazo Crítico de Seguridad</div>
-        <div id="risk-value" class="status-value">NORMAL</div>
-        <div id="risk-sub" class="status-sub">Arquitectura: A2_EDGE | Red: B1 | GPIO26: LOW</div>
+  <main class="app-shell">
+    <!-- TAB 1: INICIO (Usuario Final de Cocina) -->
+    <section id="tab-home" class="tab-view active">
+      <div id="risk-hero" class="status-hero">
+        <div class="status-top">
+          <div class="status-icon" id="status-icon-box">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </div>
+          <div>
+            <div id="risk-eyebrow" class="status-eyebrow">Estado normal</div>
+            <div id="risk-headline" class="status-headline">Ambiente seguro</div>
+            <div id="risk-desc" class="status-desc">Niveles de GLP dentro de rango normal. Supervisión activa en 2 zonas.</div>
+          </div>
+        </div>
+        <div class="status-chips">
+          <span id="chip-arch" class="chip">Protección: Autónoma local (A2)</span>
+          <span id="chip-net" class="chip">Red: Normal (B1)</span>
+        </div>
       </div>
 
       <div class="grid-2">
-        <div class="card" style="margin-bottom:0;">
-          <div class="card-title"><span>Sensor MQ-2</span><span>GPIO34</span></div>
-          <div id="mq2-raw" class="sensor-val">769 <small style="font-size:0.75rem;color:#94a3b8;">ADC</small></div>
-          <div class="delta-tag">Δ = <span id="mq2-delta">+0.0</span></div>
-          <div class="sensor-meta">Base aire limpio: <span id="mq2-base">768.92</span> ADC</div>
+        <div id="card-fan" class="act-card">
+          <div class="act-icon">
+            <svg id="svg-fan" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618l1.45-5.412Z"></path>
+              <circle cx="12" cy="12" r="1"></circle>
+            </svg>
+          </div>
+          <div>
+            <div class="act-label">Extractor 5 V (GPIO26)</div>
+            <div id="val-fan" class="act-state">En espera</div>
+          </div>
         </div>
-        <div class="card" style="margin-bottom:0;">
-          <div class="card-title"><span>Sensor MQ-5</span><span>GPIO35</span></div>
-          <div id="mq5-raw" class="sensor-val">835 <small style="font-size:0.75rem;color:#94a3b8;">ADC</small></div>
-          <div class="delta-tag">Δ = <span id="mq5-delta">+0.0</span></div>
-          <div class="sensor-meta">Base aire limpio: <span id="mq5-base">834.91</span> ADC</div>
+        <div id="card-siren" class="act-card">
+          <div class="act-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="act-label">Alarma local (GPIO19)</div>
+            <div id="val-siren" class="act-state">Inactiva</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="emergency-card" class="emergency-card">
+        <button class="emergency-summary" onclick="toggleEmergency()">
+          <span>Qué hacer ante olor a gas o alerta</span>
+          <span style="color:var(--text-muted);font-size:11px;" id="emergency-toggle-lbl">Ver protocolo</span>
+        </button>
+        <div class="emergency-body">
+          <ol class="step-list">
+            <li><strong>No encienda ni apague interruptores</strong> ni fósforos o chispas.</li>
+            <li><strong>Cierre la válvula principal</strong> del balón o línea de GLP.</li>
+            <li><strong>Abra puertas y ventanas</strong> manteniendo encendido el extractor.</li>
+            <li>Si la alerta persiste o hay mareo, evacúe el recinto y llame a emergencias.</li>
+          </ol>
+          <a class="call-btn" href="tel:116">Llamar a Bomberos (116)</a>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="sensor-card">
+          <div class="sensor-head">
+            <span class="sensor-zone">Zona 1 · Cocina</span>
+            <span class="sensor-pin">MQ-2 · GPIO34</span>
+          </div>
+          <div class="sensor-reading">
+            <span id="mq2-delta" class="sensor-delta tabular">+0</span>
+            <span id="mq2-pct" class="sensor-pct tabular">0%</span>
+          </div>
+          <div class="bar-track">
+            <div id="mq2-bar" class="bar-fill"></div>
+            <div class="bar-marker" style="left:37.5%;" title="Precaución 150"></div>
+          </div>
+          <div class="sensor-foot tabular">ADC: <span id="mq2-raw">769</span> · Base: <span id="mq2-base">768.9</span></div>
+        </div>
+
+        <div class="sensor-card">
+          <div class="sensor-head">
+            <span class="sensor-zone">Zona 2 · Balón GLP</span>
+            <span class="sensor-pin">MQ-5 · GPIO35</span>
+          </div>
+          <div class="sensor-reading">
+            <span id="mq5-delta" class="sensor-delta tabular">+0</span>
+            <span id="mq5-pct" class="sensor-pct tabular">0%</span>
+          </div>
+          <div class="bar-track">
+            <div id="mq5-bar" class="bar-fill"></div>
+            <div class="bar-marker" style="left:37.5%;" title="Precaución 150"></div>
+          </div>
+          <div class="sensor-foot tabular">ADC: <span id="mq5-raw">835</span> · Base: <span id="mq5-base">834.9</span></div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">
-          <span>Curva en Tiempo Real (Δ ADC vs Umbrales)</span>
-          <span style="font-size:0.68rem;color:#94a3b8;">10 Hz</span>
+        <div class="card-header">
+          <span class="card-title">Tendencia de concentración (Δ ADC)</span>
+          <span class="card-subtitle tabular" id="val-seq">Trama #0 · 10 Hz</span>
         </div>
-        <canvas id="live-chart" width="420" height="130"></canvas>
-        <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#94a3b8;margin-top:5px;">
-          <span>🔵 Δ MQ-2</span>
-          <span>🟠 Δ MQ-5</span>
-          <span>🟡 WARNING (150)</span>
-          <span>🔴 ALERT (400)</span>
+        <div class="chart-wrap">
+          <canvas id="live-chart"></canvas>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Estado de Mitigación y Canal</span></div>
-        <div class="kv-row"><span class="kv-key">Mitigación Lógica (GPIO26)</span><span id="val-gpio26" class="kv-val">INACTIVO (LOW)</span></div>
-        <div class="kv-row"><span class="kv-key">Mitigación Física (GPIO32)</span><span class="kv-val" style="color:#fbbf24;">NA (Sin sensor mecánico)</span></div>
-        <div class="kv-row"><span class="kv-key">Canal de Alerta Activo</span><span id="val-channel" class="kv-val">MQTT + Local Directo</span></div>
-        <div class="kv-row"><span class="kv-key">Trama Secuencia (#seq)</span><span id="val-seq" class="kv-val">#0</span></div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="swatch" style="background:#0369a1;"></span>MQ-2 Cocina</span>
+          <span class="legend-item"><span class="swatch" style="background:#c2410c;"></span>MQ-5 Balón</span>
+          <span class="legend-item"><span class="swatch" style="background:#d97706;"></span>Precaución (150)</span>
+          <span class="legend-item"><span class="swatch" style="background:#dc2626;"></span>Peligro (400)</span>
+        </div>
       </div>
     </section>
 
-    <!-- TAB 2: CONSULTA Y REPORTES -->
-    <section id="tab-reports" class="tab-view">
+    <!-- TAB 2: HISTORIAL DE EVENTOS -->
+    <section id="tab-history" class="tab-view">
       <div class="card">
-        <div class="card-title"><span>Resumen Estadístico Físico (N = 36 / 18 Pares)</span></div>
-        <div class="kv-row"><span class="kv-key">Ensayos Físicos Totales</span><span class="kv-val">42 (6 Prepiloto + 36 Definitivos / 18 Pares)</span></div>
-        <div class="kv-row"><span class="kv-key">Línea Base MQ-2 / MQ-5</span><span class="kv-val">768.92±15.44 / 834.91±13.18 ADC</span></div>
-        <div class="kv-row"><span class="kv-key">Falsas Alarmas (I5)</span><span class="kv-val" style="color:#4ade80;">0 alertas espurias (0%)</span></div>
-        <div class="kv-row"><span class="kv-key">Latencia I1 en B1 (A1 vs A2)</span><span class="kv-val">36.21 ms vs 0.05 ms (p=2.1e-04)</span></div>
-        <div class="kv-row"><span class="kv-key">Latencia I1 en B2 (A1 vs A2)</span><span class="kv-val">660.15 ms vs 0.05 ms (p=2.1e-04)</span></div>
-        <div class="kv-row"><span class="kv-key">Continuidad I3 en B3 (Corte)</span><span class="kv-val" style="color:#38bdf8;">A1: 0% | A2: 100% (p=0.03125)</span></div>
-        <div class="kv-row"><span class="kv-key">Recuperación de Red (I8)</span><span class="kv-val">17.39 ms – 106.56 ms</span></div>
+        <div class="card-header">
+          <div>
+            <div class="card-title">Registro de eventos</div>
+            <div class="card-subtitle">Últimas transiciones, alertas y cambios de red</div>
+          </div>
+          <button class="btn" style="flex:0 0 auto;min-width:auto;padding:6px 10px;" onclick="exportEventsCSV()">Exportar CSV</button>
+        </div>
+        <div class="filter-pills" style="margin-bottom:10px;">
+          <button class="fpill active" onclick="setEventFilter('ALL', this)">Todos</button>
+          <button class="fpill" onclick="setEventFilter('ALERTS', this)">Alertas</button>
+          <button class="fpill" onclick="setEventFilter('SYSTEM', this)">Sistema / Red</button>
+        </div>
+        <div id="events-list" class="event-list">
+          <div class="helper">Esperando eventos del nodo...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONTROL, DEMO EN VIVO Y ENLACE AL HARDWARE -->
+    <section id="tab-config" class="tab-view">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Arquitectura de decisión</span>
+          <span class="card-subtitle">A1 vs A2</span>
+        </div>
+        <div class="segmented">
+          <button id="btn-arch-a1" class="seg-btn" onclick="sendControl('set_arch','A1_CENTRALIZED')">A1 Centralizada (MQTT)</button>
+          <button id="btn-arch-a2" class="seg-btn selected" onclick="sendControl('set_arch','A2_EDGE')">A2 Edge-Autónoma</button>
+        </div>
+        <p class="helper">En <strong>A2</strong> el ESP32 decide y activa el extractor localmente en 45.5 µs incluso sin Internet. En <strong>A1</strong> depende del broker MQTT.</p>
       </div>
 
       <div class="card">
-        <div class="card-title">
-          <span>Consulta de Ensayos Físicos (53 cols)</span>
-          <select id="filter-net" onchange="renderTrialsTable()" style="background:#1e293b;color:#fff;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:0.7rem;">
+        <div class="card-header">
+          <span class="card-title">Condición de red (Proxy Docker)</span>
+          <span class="card-subtitle">tc netem</span>
+        </div>
+        <div class="segmented">
+          <button id="btn-net-b1" class="seg-btn selected" onclick="sendControl('set_net','B1')">B1 Normal</button>
+          <button id="btn-net-b2" class="seg-btn" onclick="sendControl('set_net','B2')">B2 Degradada</button>
+          <button id="btn-net-b3" class="seg-btn" onclick="sendControl('set_net','B3')">B3 Corte total</button>
+        </div>
+        <p class="helper">B2 inyecta 200 ms de retardo, 50 ms jitter y 10 % de pérdida. B3 corta el enlace hacia EMQX.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Prueba de alertas y extractor (GPIO26)</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn ok" onclick="sendControl('test_stimulus','NORMAL')">Aire limpio</button>
+          <button class="btn warn" onclick="sendControl('test_stimulus','WARNING')">Precaución</button>
+          <button class="btn danger" onclick="sendControl('test_stimulus','ALERT')">Alerta + Extractor</button>
+        </div>
+        <p class="helper">En modo <strong>A2</strong>, por seguridad fail-safe (I7), use gas real de un encendedor sin llama sobre MQ-2/MQ-5 para disparar la alarma física.</p>
+        <div id="control-toast" class="toast"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Guía rápida de demostración (Antes vs Después)</span>
+        </div>
+        <ol class="step-list" style="margin-top:2px;margin-bottom:0;">
+          <li><strong>Antes (A1 + B3):</strong> Seleccione A1 y B3 (corte). Al emitir alerta, el ESP32 no responde (falla por dependencia de red).</li>
+          <li><strong>Después (A2 + B3):</strong> Cambie a A2 manteniendo B3 y acerque gas del encendedor sin llama: en <strong>45.5 µs</strong> encienden LED rojo, buzzer y ventilador 5 V.</li>
+          <li><strong>Recuperación (B1):</strong> Restaure B1 y verifique el retorno automático de telemetría en <strong>~63 ms</strong> (I8).</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Servidor en vivo (ESP32 por USB / Túnel)</span>
+          <span class="card-subtitle" id="lbl-server-mode">Render / Auto</span>
+        </div>
+        <input id="input-api-base" class="input" type="url" placeholder="https://tu-tunel.trycloudflare.com o http://192.168.1.34:8100" />
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn primary" onclick="saveApiBase()">Conectar</button>
+          <button class="btn" onclick="testApiBase()">Probar enlace</button>
+          <button class="btn" onclick="resetApiBase()">Usar nube</button>
+        </div>
+        <p class="helper" id="api-status-msg">Conectado al origen actual de la aplicación.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Respaldo local directo (Bluetooth / LAN)</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="connectWebBluetooth()">Vincular Bluetooth BLE</button>
+        </div>
+        <p class="helper" id="ble-status-msg">Canal local LAN / USB disponible como respaldo cuando no hay enlace MQTT.</p>
+      </div>
+    </section>
+
+    <!-- TAB 4: ESTUDIO EXPERIMENTAL (Datos para Auditoría / Jurado) -->
+    <section id="tab-study" class="tab-view">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-num tabular">-99.99%</div>
+          <div class="kpi-label">Latencia I1 en B2 (660.15 → 0.05 ms)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num tabular">100% vs 0%</div>
+          <div class="kpi-label">Continuidad en B3 (McNemar p = 0.03125)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num tabular">0 / 343</div>
+          <div class="kpi-label">Falsas alarmas basales (I5 = 0)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num tabular">17–107 ms</div>
+          <div class="kpi-label">Recuperación MQTT I8 (I6=1, I7=1)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Resumen estadístico (N = 36 / 18 pares)</span>
+        </div>
+        <div class="kv-row"><span class="kv-key">Línea base limpia (n = 343)</span><span class="kv-val tabular">MQ-2 768.92 · MQ-5 834.91 ADC</span></div>
+        <div class="kv-row"><span class="kv-key">Decisión I1 en B1 (A1 vs A2)</span><span class="kv-val tabular">36.21 vs 0.05 ms (p_Holm = 2.07e-04)</span></div>
+        <div class="kv-row"><span class="kv-key">Respuesta I2 en B2 (A1 vs A2)</span><span class="kv-val tabular">722.85 vs 71.22 ms (p_Holm = 1.35e-04)</span></div>
+        <div class="kv-row"><span class="kv-key">Actuador lógico / físico</span><span class="kv-val tabular">GPIO26 verificado · GPIO32 = NA</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Dataset experimental (36 ejecuciones)</span>
+          <select id="filter-net" onchange="renderTrialsTable()" style="border:1px solid var(--border-strong);border-radius:6px;padding:3px 6px;font-size:11.5px;background:#fff;color:var(--text);">
             <option value="ALL">Todos (36)</option>
-            <option value="B1">Red B1 (Normal)</option>
-            <option value="B2">Red B2 (Degradada)</option>
-            <option value="B3">Red B3 (Corte)</option>
+            <option value="B1">B1 Normal</option>
+            <option value="B2">B2 Degradada</option>
+            <option value="B3">B3 Corte</option>
           </select>
         </div>
         <div class="table-wrap">
@@ -284,7 +1139,7 @@
                 <th>I1 (ms)</th>
                 <th>I2 (ms)</th>
                 <th>I3</th>
-                <th>I4_gpio</th>
+                <th>I4</th>
               </tr>
             </thead>
             <tbody id="trials-tbody"></tbody>
@@ -292,130 +1147,67 @@
         </div>
       </div>
     </section>
+  </main>
 
-    <!-- TAB 3: CONFIGURACIÓN Y COMUNICACIONES -->
-    <section id="tab-config" class="tab-view">
-      <div class="card">
-        <div class="card-title"><span>Configurar Arquitectura del Nodo</span></div>
-        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">Conmuta la operación existente del ESP32 entre decisión mediada por broker (A1) y decisión autónoma en el borde (A2):</p>
-        <div class="btn-group">
-          <button id="btn-arch-a1" class="btn" onclick="sendControl('set_arch','A1_CENTRALIZED')">A1 Centralizada (MQTT)</button>
-          <button id="btn-arch-a2" class="btn selected" onclick="sendControl('set_arch','A2_EDGE')">A2 Edge-Autónoma</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Condición de Red (Proxy Docker)</span></div>
-        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">Aplica las condiciones experimentales B1, B2 (tc netem) o B3 (corte de red hacia EMQX):</p>
-        <div class="btn-group">
-          <button id="btn-net-b1" class="btn selected" onclick="sendControl('set_net','B1')">B1 Normal</button>
-          <button id="btn-net-b2" class="btn" onclick="sendControl('set_net','B2')">B2 Degradada</button>
-          <button id="btn-net-b3" class="btn" onclick="sendControl('set_net','B3')">B3 Corte Red</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Demostración en Vivo (Prueba de Actuadores y Umbrales)</span></div>
-        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">
-          <b>En A1 Centralizada:</b> Envía la orden remota al ESP32 por USB Serial/MQTT y activa físicamente el <b>Buzzer (GPIO19)</b>, LED Rojo (GPIO23) y Extractor (GPIO26). En B3 (corte de red) se bloquea como prueba de vulnerabilidad.<br>
-          <b>En A2 Edge:</b> El ESP32 opera de forma 100% autónoma y rechaza comandos remotos por norma de seguridad UNE-EN 50194; acerque gas real de un encendedor para disparar la alarma en el hardware.
-        </p>
-        <div class="btn-group">
-          <button class="btn" onclick="sendControl('test_stimulus','NORMAL')">🟢 Aire Limpio (Apagar Buzzer)</button>
-          <button class="btn" style="border-color:#f59e0b;color:#fcd34d;" onclick="sendControl('test_stimulus','WARNING')">🟡 Warning (Δ=220)</button>
-          <button class="btn" style="border-color:#ef4444;color:#fca5a5;" onclick="sendControl('test_stimulus','ALERT')">🔴 Alerta (Δ=540 Activar Buzzer)</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Comunicaciones Sin Internet (BLE / Local)</span></div>
-        <p style="font-size:0.73rem;color:#94a3b8;margin-bottom:8px;">
-          Permite recibir alertas críticas del ESP32 vía Bluetooth Low Energy (Web Bluetooth API) o enlace local directo cuando se corta Internet o el broker MQTT (B3):
-        </p>
-        <div class="btn-group">
-          <button class="btn ble-btn" onclick="connectWebBluetooth()">📶 Vincular Bluetooth (BLE) Directo</button>
-          <button class="btn" onclick="sendControl('ping_rtt','1')">⚡ Probar PING_RTT</button>
-        </div>
-        <div id="ble-status-msg" style="font-size:0.72rem;color:#38bdf8;margin-top:8px;">
-          Estado offline: Canal híbrido Local/BLE activo — las alertas locales siguen llegando en B3.
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Bitácora de Eventos y Comandos</span></div>
-        <div id="events-list" class="event-list"></div>
-      </div>
-    </section>
-  </div>
-
-  <nav class="bottom-nav">
-    <button class="nav-item active" onclick="switchTab('monitor', this)">
-      <span class="nav-icon">📊</span><span>Monitoreo</span>
-    </button>
-    <button class="nav-item" onclick="switchTab('reports', this)">
-      <span class="nav-icon">📋</span><span>Reportes (N=36)</span>
-    </button>
-    <button class="nav-item" onclick="switchTab('config', this)">
-      <span class="nav-icon">⚙️</span><span>Config / BLE</span>
-    </button>
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <div class="bottom-nav-inner">
+      <button class="nav-item active" onclick="switchTab('home', this)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+        </svg>
+        <span>Inicio</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('history', this)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span>Historial</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('config', this)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="21" x2="4" y2="14"></line>
+          <line x1="4" y1="10" x2="4" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12" y2="3"></line>
+          <line x1="20" y1="21" x2="20" y2="16"></line>
+          <line x1="20" y1="12" x2="20" y2="3"></line>
+          <line x1="1" y1="14" x2="7" y2="14"></line>
+          <line x1="9" y1="8" x2="15" y2="8"></line>
+          <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span>Control</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('study', this)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span>Estudio</span>
+      </button>
+    </div>
   </nav>
 
   <script>
+    const API_STORAGE_KEY = 'mep_glpiot_api_base';
     let allTrials = [];
+    let allEvents = [];
     let chartHistory = [];
+    let eventFilter = 'ALL';
     let audioCtx = null;
     let audioEnabled = true;
     let failedPolls = 0;
     let lastAlertSoundTime = 0;
 
-    function toggleAudio() {
-      audioEnabled = !audioEnabled;
-      const btn = document.getElementById('btn-audio');
-      if (audioEnabled) {
-        btn.textContent = '🔊 Alarma: ON';
-        btn.style.color = '#38bdf8';
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx && audioCtx.state === 'suspended') {
-          audioCtx.resume();
-        }
-      } else {
-        btn.textContent = '🔇 Alarma: MUTE';
-        btn.style.color = '#94a3b8';
-      }
+    function getApiBase() {
+      const saved = (localStorage.getItem(API_STORAGE_KEY) || '').trim();
+      return saved.replace(/\/+$/, '');
     }
 
-    function triggerPhoneAlertSound(level) {
-      if (!audioEnabled) return;
-      const now = Date.now();
-      if (now - lastAlertSoundTime < 600) return; // limit frequency
-      lastAlertSoundTime = now;
-
-      try {
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume();
-        }
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = level === 'ALERT' ? 'sawtooth' : 'sine';
-        const ctxTime = audioCtx.currentTime;
-        const freq = level === 'ALERT' ? 950 : 600;
-        osc.frequency.setValueAtTime(freq, ctxTime);
-        if (level === 'ALERT') {
-          osc.frequency.exponentialRampToValueAtTime(1400, ctxTime + 0.18);
-          osc.frequency.exponentialRampToValueAtTime(950, ctxTime + 0.35);
-        }
-        gain.gain.setValueAtTime(level === 'ALERT' ? 0.25 : 0.12, ctxTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctxTime + 0.38);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(ctxTime);
-        osc.stop(ctxTime + 0.4);
-      } catch (e) {}
+    function apiUrl(path) {
+      const base = getApiBase();
+      return base ? (base + path) : path;
     }
 
     function switchTab(tab, btn) {
@@ -423,70 +1215,233 @@
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       document.getElementById('tab-' + tab).classList.add('active');
       btn.classList.add('active');
+      if (tab === 'home') drawChart();
+    }
+
+    function toggleEmergency() {
+      const card = document.getElementById('emergency-card');
+      const isOpen = card.classList.toggle('open');
+      document.getElementById('emergency-toggle-lbl').textContent = isOpen ? 'Ocultar' : 'Ver protocolo';
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      document.getElementById('icon-audio-on').style.display = audioEnabled ? 'block' : 'none';
+      document.getElementById('icon-audio-off').style.display = audioEnabled ? 'none' : 'block';
+      document.getElementById('btn-audio').classList.toggle('muted', !audioEnabled);
+      if (audioEnabled) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (e) {}
+      }
+    }
+
+    function triggerPhoneAlert(level) {
+      if (level === 'ALERT' && navigator.vibrate) {
+        try { navigator.vibrate([220, 120, 220]); } catch (e) {}
+      }
+      if (!audioEnabled) return;
+      const now = Date.now();
+      if (now - lastAlertSoundTime < 700) return;
+      lastAlertSoundTime = now;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = level === 'ALERT' ? 'sawtooth' : 'sine';
+        const t0 = audioCtx.currentTime;
+        osc.frequency.setValueAtTime(level === 'ALERT' ? 920 : 580, t0);
+        if (level === 'ALERT') {
+          osc.frequency.exponentialRampToValueAtTime(1320, t0 + 0.16);
+          osc.frequency.exponentialRampToValueAtTime(920, t0 + 0.34);
+        }
+        gain.gain.setValueAtTime(level === 'ALERT' ? 0.22 : 0.1, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.38);
+      } catch (e) {}
+    }
+
+    function updateSensorCard(prefix, raw, base, delta) {
+      const rawNum = Number(raw || 0);
+      const baseNum = Number(base || 0);
+      const d = Number(delta || 0);
+      const sign = d >= 0 ? '+' : '';
+      document.getElementById(prefix + '-delta').textContent = sign + d.toFixed(0);
+      document.getElementById(prefix + '-raw').textContent = rawNum.toFixed(0);
+      document.getElementById(prefix + '-base').textContent = baseNum.toFixed(1);
+
+      const pct = Math.max(0, Math.min(100, Math.round((d / 400) * 100)));
+      document.getElementById(prefix + '-pct').textContent = pct + '%';
+
+      const bar = document.getElementById(prefix + '-bar');
+      bar.style.width = Math.max(2, pct) + '%';
+      bar.className = 'bar-fill' + (d >= 400 ? ' alert' : (d >= 150 ? ' warn' : ''));
+    }
+
+    function updateStatusHero(risk, arch, net) {
+      const hero = document.getElementById('risk-hero');
+      const eye = document.getElementById('risk-eyebrow');
+      const head = document.getElementById('risk-headline');
+      const desc = document.getElementById('risk-desc');
+      const iconBox = document.getElementById('status-icon-box');
+      const emCard = document.getElementById('emergency-card');
+
+      hero.className = 'status-hero' + (risk !== 'NORMAL' ? (' ' + risk) : '');
+      if (risk === 'ALERT') {
+        eye.textContent = 'Peligro crítico · GLP elevado';
+        head.textContent = 'Fuga de GLP detectada';
+        desc.textContent = 'Extractor 5 V activado. Cierre la válvula del balón y ventile de inmediato.';
+        iconBox.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polygon points="10.29 3.86 1.82 18 2 21 22 21 22.18 18 13.71 3.86 10.29 3.86"></polygon><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+        emCard.classList.add('open', 'alert-open');
+        document.getElementById('emergency-toggle-lbl').textContent = 'Ocultar';
+      } else if (risk === 'WARNING') {
+        eye.textContent = 'Precaución · Incremento detectado';
+        head.textContent = 'Gas por encima de lo normal';
+        desc.textContent = 'Revise quemadores y manguera del balón. Mantenga ventilación natural.';
+        iconBox.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+        emCard.classList.remove('alert-open');
+      } else {
+        eye.textContent = 'Estado normal';
+        head.textContent = 'Ambiente seguro';
+        desc.textContent = 'Niveles de GLP dentro de rango normal. Supervisión activa en 2 zonas.';
+        iconBox.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
+        emCard.classList.remove('alert-open');
+      }
+
+      document.getElementById('chip-arch').textContent =
+        arch.includes('A2') ? 'Protección: Autónoma local (A2)' : 'Protección: Centralizada MQTT (A1)';
+      const netTxt = net === 'B1' ? 'Normal (B1)' : (net === 'B2' ? 'Degradada (B2)' : 'Corte total (B3)');
+      document.getElementById('chip-net').textContent = 'Red: ' + netTxt;
+    }
+
+    function setEventFilter(filter, btn) {
+      eventFilter = filter;
+      document.querySelectorAll('.fpill').forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      renderEvents();
+    }
+
+    function renderEvents() {
+      const box = document.getElementById('events-list');
+      const filtered = allEvents.filter(ev => {
+        if (eventFilter === 'ALERTS') return ev.risk === 'ALERT' || ev.risk === 'WARNING';
+        if (eventFilter === 'SYSTEM') return ev.type && (ev.type.includes('CONFIG') || ev.type.includes('TEST') || ev.type === 'INFO');
+        return true;
+      });
+      if (!filtered.length) {
+        box.innerHTML = '<div class="helper">Sin eventos en esta categoría.</div>';
+        return;
+      }
+      box.innerHTML = filtered.map(ev => `
+        <div class="event-item">
+          <span class="ev-dot ${ev.risk || 'NORMAL'}"></span>
+          <div>
+            <div class="ev-meta tabular">${ev.ts || '--:--:--'} · ${ev.type || 'EVENTO'}</div>
+            <div class="ev-msg">${ev.msg || ''}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function exportEventsCSV() {
+      const header = ['hora', 'tipo', 'riesgo', 'detalle'];
+      const rows = allEvents.map(ev => [
+        ev.ts || '',
+        ev.type || '',
+        ev.risk || '',
+        '"' + String(ev.msg || '').replace(/"/g, '""') + '"'
+      ].join(','));
+      const csv = [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mep_glpiot_eventos.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     async function fetchState() {
       try {
-        const res = await fetch('/api/state');
+        const res = await fetch(apiUrl('/api/state'));
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         failedPolls = 0;
-        const t = data.telemetry;
+
+        const t = data.telemetry || {};
+        const c = data.connections || {};
         chartHistory = data.history || [];
+        allEvents = data.events || [];
 
-        document.getElementById('hdr-device').textContent = t.device_id;
-        document.getElementById('mq2-raw').innerHTML = `${t.raw_mq2} <small style="font-size:0.75rem;color:#94a3b8;">ADC</small>`;
-        document.getElementById('mq5-raw').innerHTML = `${t.raw_mq5} <small style="font-size:0.75rem;color:#94a3b8;">ADC</small>`;
-        document.getElementById('mq2-delta').textContent = (t.delta_mq2 >= 0 ? '+' : '') + t.delta_mq2.toFixed(1);
-        document.getElementById('mq5-delta').textContent = (t.delta_mq5 >= 0 ? '+' : '') + t.delta_mq5.toFixed(1);
-        document.getElementById('mq2-base').textContent = t.baseline_mq2;
-        document.getElementById('mq5-base').textContent = t.baseline_mq5;
+        const risk = t.risk_level || 'NORMAL';
+        const arch = t.arch_mode || 'A2_EDGE';
+        const net = t.network_condition || 'B1';
+        const gpio26 = Number(t.gpio26_mitigation || 0) === 1;
 
-        const banner = document.getElementById('risk-banner');
-        banner.className = 'status-banner ' + t.risk_level;
-        document.getElementById('risk-value').textContent = t.risk_level;
-        const gpioText = t.gpio26_mitigation === 1 ? 'ACTIVO (HIGH 3.3V)' : 'INACTIVO (LOW)';
-        document.getElementById('risk-sub').textContent = `Arquitectura: ${t.arch_mode} | Red: ${t.network_condition} | GPIO26: ${t.gpio26_mitigation === 1 ? 'HIGH' : 'LOW'}`;
-        document.getElementById('val-gpio26').textContent = gpioText;
-        document.getElementById('val-gpio26').style.color = t.gpio26_mitigation === 1 ? '#4ade80' : '#f8fafc';
-        document.getElementById('val-channel').textContent = t.channel;
-        document.getElementById('val-seq').textContent = '#' + t.seq;
+        updateStatusHero(risk, arch, net);
+        updateSensorCard('mq2', t.raw_mq2, t.baseline_mq2, t.delta_mq2);
+        updateSensorCard('mq5', t.raw_mq5, t.baseline_mq5, t.delta_mq5);
 
-        if (t.risk_level === 'ALERT' || t.risk_level === 'WARNING') {
-          triggerPhoneAlertSound(t.risk_level);
+        document.getElementById('hdr-sub').textContent = 'Cocina Comercial · ' + (t.device_id || 'esp32-01');
+        document.getElementById('val-seq').textContent = 'Trama #' + (t.seq || 0) + ' · 10 Hz';
+
+        // Actuators
+        const fanCard = document.getElementById('card-fan');
+        const svgFan = document.getElementById('svg-fan');
+        fanCard.classList.toggle('active', gpio26);
+        svgFan.classList.toggle('spin-fan', gpio26);
+        document.getElementById('val-fan').textContent = gpio26 ? 'ACTIVO (ON)' : 'En espera';
+
+        const sirenCard = document.getElementById('card-siren');
+        const sirenOn = risk === 'ALERT';
+        sirenCard.classList.toggle('alarm-active', sirenOn);
+        document.getElementById('val-siren').textContent = sirenOn ? 'Sonando' : 'Inactiva';
+
+        if (risk === 'ALERT' || risk === 'WARNING') {
+          triggerPhoneAlert(risk);
         }
 
-        const mqttBadge = document.getElementById('badge-mqtt');
-        if (t.network_condition === 'B3') {
-          mqttBadge.textContent = 'MQTT CORTADO (B3)';
-          mqttBadge.className = 'pill offline';
+        // Top connection pill
+        const badge = document.getElementById('badge-conn');
+        const badgeTxt = document.getElementById('badge-conn-text');
+        const modeLbl = document.getElementById('lbl-server-mode');
+        if (net === 'B3') {
+          badge.className = 'link-pill offline';
+          badgeTxt.textContent = 'Corte B3';
+        } else if (c.serial_com5) {
+          badge.className = 'link-pill live';
+          badgeTxt.textContent = 'ESP32 en vivo';
+        } else if (c.mqtt_emqx) {
+          badge.className = 'link-pill live';
+          badgeTxt.textContent = 'MQTT en vivo';
         } else {
-          mqttBadge.textContent = 'MQTT EMQX (' + t.network_condition + ')';
-          mqttBadge.className = 'pill active';
+          badge.className = 'link-pill sim';
+          badgeTxt.textContent = 'Modo demo';
         }
+        modeLbl.textContent = c.server_mode || (c.replay_mode ? 'DEMO_REPLAY' : 'LIVE');
 
-        document.getElementById('btn-arch-a1').classList.toggle('selected', t.arch_mode.includes('A1'));
-        document.getElementById('btn-arch-a2').classList.toggle('selected', t.arch_mode.includes('A2'));
-        ['b1','b2','b3'].forEach(n => {
-          document.getElementById('btn-net-' + n).classList.toggle('selected', t.network_condition.toLowerCase() === n);
+        // Config buttons state
+        document.getElementById('btn-arch-a1').classList.toggle('selected', arch.includes('A1'));
+        document.getElementById('btn-arch-a2').classList.toggle('selected', arch.includes('A2'));
+        ['b1', 'b2', 'b3'].forEach(n => {
+          document.getElementById('btn-net-' + n).classList.toggle('selected', net.toLowerCase() === n);
         });
 
-        const evContainer = document.getElementById('events-list');
-        evContainer.innerHTML = (data.events || []).map(ev =>
-          `<div class="event-item"><span class="event-time">[${ev.ts}]</span><strong>${ev.type}:</strong> ${ev.msg}</div>`
-        ).join('');
-
+        renderEvents();
         drawChart();
       } catch (e) {
         failedPolls++;
         if (failedPolls >= 3) {
-          const banner = document.getElementById('risk-banner');
-          banner.className = 'status-banner WARNING';
-          document.getElementById('risk-value').textContent = 'DESCONECTADO';
-          document.getElementById('risk-sub').textContent = '⚠️ Sin enlace con el servidor / Datos desactualizados';
-          const mqttBadge = document.getElementById('badge-mqtt');
-          mqttBadge.textContent = 'OFFLINE';
-          mqttBadge.className = 'pill offline';
+          const badge = document.getElementById('badge-conn');
+          badge.className = 'link-pill offline';
+          document.getElementById('badge-conn-text').textContent = 'Sin enlace';
         }
       }
     }
@@ -494,44 +1449,72 @@
     function drawChart() {
       const canvas = document.getElementById('live-chart');
       if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(260, rect.width || 360);
+      const cssH = 150;
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+
       const ctx = canvas.getContext('2d');
-      const w = canvas.width, h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
 
-      const maxVal = 500, minVal = -40;
-      const yMap = v => h - ((v - minVal) / (maxVal - minVal)) * (h - 16) - 8;
+      const padL = 34, padR = 10, padT = 12, padB = 14;
+      const plotW = cssW - padL - padR;
+      const plotH = cssH - padT - padB;
+      const maxVal = 520, minVal = -40;
+      const yMap = v => padT + plotH - ((Math.max(minVal, Math.min(maxVal, v)) - minVal) / (maxVal - minVal)) * plotH;
 
-      // Warning line (150)
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.moveTo(0, yMap(150)); ctx.lineTo(w, yMap(150)); ctx.stroke();
+      // Reference grid lines
+      const refs = [
+        { val: 0, color: '#cbd5e1', dash: [] },
+        { val: 150, color: 'rgba(217, 119, 6, 0.55)', dash: [4, 4] },
+        { val: 400, color: 'rgba(220, 38, 38, 0.65)', dash: [4, 4] },
+      ];
+      ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
 
-      // Alert line (400)
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.6)';
-      ctx.beginPath(); ctx.moveTo(0, yMap(400)); ctx.lineTo(w, yMap(400)); ctx.stroke();
-      ctx.setLineDash([]);
+      refs.forEach(r => {
+        const y = yMap(r.val);
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 1;
+        ctx.setLineDash(r.dash);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(cssW - padR, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(String(r.val), padL - 5, y);
+      });
 
       if (chartHistory.length < 2) return;
 
       const drawSeries = (key, color) => {
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
         ctx.beginPath();
         chartHistory.forEach((pt, i) => {
-          const x = (i / (chartHistory.length - 1)) * (w - 12) + 6;
-          const y = yMap(pt[key] || 0);
+          const x = padL + (i / (chartHistory.length - 1)) * plotW;
+          const y = yMap(Number(pt[key] || 0));
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         });
         ctx.stroke();
       };
 
-      drawSeries('delta_mq2', '#38bdf8');
-      drawSeries('delta_mq5', '#fb923c');
+      drawSeries('delta_mq2', '#0369a1');
+      drawSeries('delta_mq5', '#c2410c');
     }
 
     async function fetchReports() {
       try {
-        const res = await fetch('/api/reports');
+        const res = await fetch(apiUrl('/api/reports'));
+        if (!res.ok) return;
         const data = await res.json();
         allTrials = data.experimental_results || [];
         renderTrialsTable();
@@ -543,53 +1526,94 @@
       const rows = allTrials.filter(r => filter === 'ALL' || r.network_condition === filter);
       const tbody = document.getElementById('trials-tbody');
       tbody.innerHTML = rows.map(r => `
-        <tr>
-          <td style="font-family:monospace;">${r.trial_id}</td>
+        <tr class="tabular">
+          <td style="font-family:ui-monospace,monospace;">${r.trial_id}</td>
           <td>${r.architecture_mode.includes('A1') ? 'A1' : 'A2'}</td>
           <td>${r.network_condition}</td>
           <td>${r.I1_T_decision_ms || 'Timeout'}</td>
           <td>${r.I2_T_response_ms || 'Timeout'}</td>
-          <td style="color:${r.I3_event_processed == '1' ? '#4ade80' : '#f87171'};font-weight:700;">${r.I3_event_processed}</td>
+          <td style="color:${r.I3_event_processed == '1' ? '#047857' : '#b91c1c'};font-weight:700;">${r.I3_event_processed}</td>
           <td>${r.I4_gpio_mitigation}</td>
         </tr>
       `).join('');
     }
 
     async function sendControl(action, value) {
-      await fetch('/api/control', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({action, value})
-      });
+      const toast = document.getElementById('control-toast');
+      try {
+        const res = await fetch(apiUrl('/api/control'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, value })
+        });
+        const data = await res.json();
+        toast.classList.add('show');
+        toast.textContent = (data && (data.hardware_msg || data.message)) || ('Acción enviada (' + action + ': ' + value + '). Revise el monitor o historial.');
+        fetchState();
+      } catch (e) {
+        toast.classList.add('show');
+        toast.textContent = 'No se pudo enviar el comando al servidor configurado.';
+      }
+    }
+
+    function saveApiBase() {
+      const val = document.getElementById('input-api-base').value.trim().replace(/\/+$/, '');
+      if (val) {
+        localStorage.setItem(API_STORAGE_KEY, val);
+        document.getElementById('api-status-msg').textContent = 'Apuntando a: ' + val;
+      } else {
+        localStorage.removeItem(API_STORAGE_KEY);
+        document.getElementById('api-status-msg').textContent = 'Usando origen actual de la aplicación.';
+      }
       fetchState();
+      fetchReports();
+    }
+
+    async function testApiBase() {
+      const msgEl = document.getElementById('api-status-msg');
+      msgEl.textContent = 'Verificando /healthz...';
+      try {
+        const res = await fetch(apiUrl('/healthz'));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        msgEl.textContent = 'Enlace operativo (' + (data.replay_mode ? 'modo demo' : 'hardware conectado') + ').';
+      } catch (e) {
+        msgEl.textContent = 'Sin respuesta del servidor indicado (' + e.message + ').';
+      }
+    }
+
+    function resetApiBase() {
+      localStorage.removeItem(API_STORAGE_KEY);
+      document.getElementById('input-api-base').value = '';
+      document.getElementById('api-status-msg').textContent = 'Restaurado al servidor nube / origen actual.';
+      fetchState();
+      fetchReports();
     }
 
     async function connectWebBluetooth() {
       const statusEl = document.getElementById('ble-status-msg');
       if (!navigator.bluetooth) {
-        statusEl.textContent = 'Web Bluetooth disponible en Chrome Android/Desktop. Enlace directo USB/LAN local activo como respaldo sin Internet.';
+        statusEl.textContent = 'Web Bluetooth requiere Chrome en Android o PC. El respaldo LAN/USB sigue activo.';
         return;
       }
       try {
-        statusEl.textContent = 'Buscando nodo ESP32 GLP-IoT por Bluetooth...';
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true
-        });
-        statusEl.textContent = '✅ Conectado por Bluetooth directo a: ' + (device.name || 'esp32-01') + ' (Alertas offline activas)';
+        statusEl.textContent = 'Buscando dispositivo ESP32 cercano...';
+        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+        statusEl.textContent = 'Vinculado por Bluetooth a ' + (device.name || 'esp32-01') + '.';
       } catch (err) {
-        statusEl.textContent = 'ℹ️ Enlace Local/BLE en espera (' + err.message + '). Respaldo local activo.';
+        statusEl.textContent = 'Bluetooth en espera (' + err.message + '). Respaldo local activo.';
       }
     }
 
+    document.getElementById('input-api-base').value = getApiBase();
     fetchState();
     fetchReports();
     setInterval(fetchState, 600);
+    window.addEventListener('resize', drawChart);
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(err => {
-          console.log('SW registration error:', err);
-        });
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
       });
     }
   </script>
