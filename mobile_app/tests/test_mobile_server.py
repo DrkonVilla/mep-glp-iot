@@ -5,6 +5,7 @@ from __future__ import annotations
 from http.server import ThreadingHTTPServer
 import json
 import threading
+import urllib.error
 import urllib.request
 
 import pytest
@@ -86,6 +87,8 @@ def test_api_state_reports_and_controls(mobile_test_server: str) -> None:
     assert "fan_actuator" in conns
     assert "server_mode" in conns
     assert "active_serial_port" in conns
+    assert "lan_ip" in conns
+    assert conns["lan_ip"]
 
     st, _, raw = _request(f"{mobile_test_server}/api/reports")
     assert st == 200
@@ -107,3 +110,44 @@ def test_api_state_reports_and_controls(mobile_test_server: str) -> None:
         )
         assert st == 200
         assert json.loads(raw.decode("utf-8"))["ok"] is True
+
+
+def test_wifi_scan_and_configure_endpoints(mobile_test_server: str) -> None:
+    st, _, raw = _request(
+        f"{mobile_test_server}/api/wifi/scan",
+        method="POST",
+        body=b"{}",
+        headers={"Content-Type": "application/json"},
+    )
+    assert st == 200
+    scan_res = json.loads(raw.decode("utf-8"))
+    assert "lan_ip" in scan_res
+    assert "nets" in scan_res
+
+    # Empty SSID should fail with HTTP 400
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        _request(
+            f"{mobile_test_server}/api/wifi/configure",
+            method="POST",
+            body=json.dumps({"ssid": "   ", "password": "secret"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+    assert exc_info.value.code == 400
+    err_body = json.loads(exc_info.value.read().decode("utf-8"))
+    assert err_body["ok"] is False
+
+    # Valid SSID configures Wi-Fi and never leaks password into events_log
+    st, _, raw = _request(
+        f"{mobile_test_server}/api/wifi/configure",
+        method="POST",
+        body=json.dumps({"ssid": "HotspotExpo", "password": "SuperSecret123", "mqtt_host": "192.168.43.10"}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    assert st == 200
+    ok_body = json.loads(raw.decode("utf-8"))
+    assert ok_body["ok"] is True
+    assert ok_body["ssid"] == "HotspotExpo"
+    assert ok_body["mqtt_host"] == "192.168.43.10"
+
+    _, _, state_raw = _request(f"{mobile_test_server}/api/state")
+    assert "SuperSecret123" not in state_raw.decode("utf-8")

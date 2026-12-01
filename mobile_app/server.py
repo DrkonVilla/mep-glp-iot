@@ -133,6 +133,8 @@ class MobileBackendState:
         self._ser: Optional[Any] = None
         self._mqtt: Optional[Any] = None
         self.serial_write_lock = threading.Lock()
+        self.last_wifi_scan: Optional[Dict[str, Any]] = None
+        self._wifi_scan_event = threading.Event()
         self._hardware_alert_active = False
         self._running = True
         self._recorded_frames: List[Dict[str, Any]] = self._load_recorded_physical_frames()
@@ -301,6 +303,17 @@ class MobileBackendState:
                                     port_tag = (self.active_serial_port or "COM").upper()
                                     ch = "BLE_LOCAL_DIRECT (SIN INTERNET)" if self.network_condition == "B3" else f"USB_SERIAL_{port_tag} + MQTT"
                                     self._update_from_payload(ev, ch)
+                                elif ev.get("event") == "WIFI_SCAN":
+                                    with self.lock:
+                                        self.last_wifi_scan = ev
+                                        nets_count = len(ev.get("nets") or [])
+                                        self.events_log.insert(0, {
+                                            "ts": time.strftime("%H:%M:%S"),
+                                            "type": "WIFI_SCAN",
+                                            "msg": f"Escaneo Wi-Fi ESP32 completado ({nets_count} redes detectadas)",
+                                            "risk": self.latest_telemetry.get("risk_level", "NORMAL"),
+                                        })
+                                    self._wifi_scan_event.set()
                                 elif ev.get("event") in ("ACK", "TRIAL_STATE", "FAULT"):
                                     with self.lock:
                                         self.events_log.insert(0, {
@@ -501,6 +514,79 @@ class MobileBackendState:
 
         return {"ok": False, "error": "Unknown action"}
 
+    def scan_esp32_wifi(self, timeout_s: float = 4.5) -> Dict[str, Any]:
+        """Request Wi-Fi scan over USB serial from the ESP32 and wait for WIFI_SCAN JSON."""
+        lan_ip = get_lan_ip()
+        with self.lock:
+            self.lan_ip = lan_ip
+            serial_ready = self.serial_connected and self._ser is not None and self._ser.is_open
+        if not serial_ready:
+            return {
+                "ok": False,
+                "error": "ESP32 no detectado por USB en este servidor",
+                "lan_ip": lan_ip,
+                "nets": [],
+            }
+        self._wifi_scan_event.clear()
+        with self.lock:
+            self.cmd_seq += 1
+            seq = self.cmd_seq
+        sent = self._write_serial({"cmd": "SCAN_WIFI", "seq": seq})
+        if not sent:
+            return {
+                "ok": False,
+                "error": "No se pudo enviar SCAN_WIFI al ESP32 por USB",
+                "lan_ip": lan_ip,
+                "nets": [],
+            }
+        self._wifi_scan_event.wait(timeout_s)
+        with self.lock:
+            scan = dict(self.last_wifi_scan) if self.last_wifi_scan else {}
+        return {
+            "ok": True,
+            "lan_ip": lan_ip,
+            "scan": scan,
+            "nets": scan.get("nets", []),
+        }
+
+    def configure_esp32_wifi(self, ssid: str, password: str = "", mqtt_host: str = "") -> Dict[str, Any]:
+        """Push Wi-Fi credentials and MQTT host IP to the ESP32 over USB serial without reflashing."""
+        clean_ssid = ssid.strip()
+        if not clean_ssid:
+            return {"ok": False, "error": "Debe ingresar el nombre (SSID) de la red Wi-Fi"}
+        clean_host = mqtt_host.strip() or get_lan_ip()
+        with self.lock:
+            self.cmd_seq += 1
+            seq = self.cmd_seq
+            self.lan_ip = get_lan_ip()
+        sent = self._write_serial({
+            "cmd": "SET_WIFI",
+            "ssid": clean_ssid,
+            "password": password,
+            "mqtt_host": clean_host,
+            "seq": seq,
+        })
+        with self.lock:
+            self.events_log.insert(0, {
+                "ts": time.strftime("%H:%M:%S"),
+                "type": "CONFIG_WIFI",
+                "msg": f"Wi-Fi ESP32 configurado -> SSID '{clean_ssid}' / Broker {clean_host}",
+                "risk": self.latest_telemetry.get("risk_level", "NORMAL"),
+            })
+            if len(self.events_log) > 50:
+                self.events_log.pop()
+        if sent:
+            msg = f"Credenciales enviadas al ESP32: red '{clean_ssid}' y broker {clean_host}."
+        else:
+            msg = f"ESP32 no conectado por USB en este servidor; conecta el USB para aplicar '{clean_ssid}'."
+        return {
+            "ok": True,
+            "sent_serial": sent,
+            "ssid": clean_ssid,
+            "mqtt_host": clean_host,
+            "message": msg,
+        }
+
 
 STATE = MobileBackendState()
 
@@ -595,7 +681,9 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
         if self._serve_static(p, head_only=False):
             return
         if p == "/api/state":
+            current_ip = get_lan_ip()
             with STATE.lock:
+                STATE.lan_ip = current_ip
                 server_mode = (
                     "HARDWARE_LIVE"
                     if STATE.serial_connected
@@ -613,8 +701,10 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
                         "replay_mode": STATE.replay_mode,
                         "mqtt_emqx": STATE.mqtt_connected and STATE.network_condition != "B3",
                         "ble_direct_fallback": STATE.ble_ready,
-                        "lan_url": f"http://{STATE.lan_ip}:{STATE.port}",
-                        "ws_mqtt_url": f"ws://{STATE.lan_ip}:8083/mqtt",
+                        "lan_ip": current_ip,
+                        "lan_url": f"http://{current_ip}:{STATE.port}",
+                        "ws_mqtt_url": f"ws://{current_ip}:8083/mqtt",
+                        "wifi_scan": STATE.last_wifi_scan,
                     },
                 }
             self._send_json(payload)
@@ -647,12 +737,25 @@ class MobileHTTPHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
         if parsed.path == "/api/control":
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             data = json.loads(raw)
             res = STATE.send_command(str(data.get("action", "")), str(data.get("value", "")))
             self._send_json(res)
+            return
+        if parsed.path == "/api/wifi/scan":
+            res = STATE.scan_esp32_wifi()
+            self._send_json(res)
+            return
+        if parsed.path == "/api/wifi/configure":
+            data = json.loads(raw)
+            res = STATE.configure_esp32_wifi(
+                str(data.get("ssid", "")),
+                str(data.get("password", "")),
+                str(data.get("mqtt_host", "")),
+            )
+            self._send_json(res, status=200 if res.get("ok") else 400)
             return
         self.send_error(404, "Not found")
 

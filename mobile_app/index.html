@@ -697,6 +697,71 @@
 
     .toast.show { display: block; }
 
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .toggle-row:last-of-type { border-bottom: none; }
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #cbd5e1;
+      border-radius: 999px;
+      transition: background-color 0.2s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+    }
+    .switch input:checked + .slider { background: var(--primary); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    .ssid-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0;
+    }
+    .ssid-chip {
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ssid-chip:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .field-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 8px 0 4px;
+    }
+
     /* History list */
     .filter-pills {
       display: flex;
@@ -1065,6 +1130,49 @@
 
       <div class="card">
         <div class="card-header">
+          <span class="card-title">Alertas en este celular</span>
+          <span class="card-subtitle" id="notif-perm-status">Verificando...</span>
+        </div>
+        <div class="toggle-row">
+          <span>Sirena sonora al detectar fuga</span>
+          <label class="switch"><input id="chk-sound" type="checkbox" checked onchange="saveAlertPrefs()" /><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Vibración del teléfono en alerta</span>
+          <label class="switch"><input id="chk-vibrate" type="checkbox" checked onchange="saveAlertPrefs()" /><span class="slider"></span></label>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="btn primary" onclick="requestPhoneNotifs()">Activar notificaciones</button>
+          <button class="btn" onclick="testPhoneNotification()">Probar aviso</button>
+          <button class="btn" onclick="testPhoneSiren()">Probar sirena</button>
+        </div>
+        <p class="helper" id="notif-helper-msg">Toque "Probar sirena" o "Activar notificaciones" una vez antes de exponer para desbloquear audio y avisos en Android.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Wi-Fi del ESP32 (Hotspot / Casa / Restaurante)</span>
+          <span class="card-subtitle">Sin reflashear</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="scanEsp32Wifi()">Escanear redes cercanas</button>
+          <button class="btn" onclick="useDetectedLanIp()">Usar IP laptop actual</button>
+        </div>
+        <div id="wifi-ssid-chips" class="ssid-list"></div>
+        <label class="field-label" for="input-wifi-ssid">Nombre de red Wi-Fi (SSID)</label>
+        <input id="input-wifi-ssid" class="input" type="text" placeholder="Ej. MiHotspot / WiFi Restaurante" />
+        <label class="field-label" for="input-wifi-pass">Contraseña Wi-Fi (vacío si es red abierta)</label>
+        <input id="input-wifi-pass" class="input" type="password" placeholder="Contraseña del hotspot o router" />
+        <label class="field-label" for="input-wifi-host">IP de la laptop / Broker MQTT</label>
+        <input id="input-wifi-host" class="input" type="text" placeholder="Ej. 192.168.43.100" />
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="btn primary" onclick="configureEsp32Wifi()">Conectar ESP32</button>
+        </div>
+        <p class="helper" id="wifi-config-msg">Conecta el ESP32 por USB a la laptop la primera vez para aplicar las credenciales directo por serial.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
           <span class="card-title">Servidor en vivo (ESP32 por USB / Túnel)</span>
           <span class="card-subtitle" id="lbl-server-mode">Render / Auto</span>
         </div>
@@ -1191,14 +1299,22 @@
 
   <script>
     const API_STORAGE_KEY = 'mep_glpiot_api_base';
+    const SOUND_PREF_KEY = 'mep_glpiot_sound_enabled';
+    const VIBRATE_PREF_KEY = 'mep_glpiot_vibrate_enabled';
+    const WIFI_SSID_KEY = 'mep_glpiot_wifi_ssid';
+    const WIFI_HOST_KEY = 'mep_glpiot_wifi_host';
     let allTrials = [];
     let allEvents = [];
     let chartHistory = [];
     let eventFilter = 'ALL';
     let audioCtx = null;
-    let audioEnabled = true;
+    let audioEnabled = localStorage.getItem(SOUND_PREF_KEY) !== '0';
+    let vibrateEnabled = localStorage.getItem(VIBRATE_PREF_KEY) !== '0';
     let failedPolls = 0;
     let lastAlertSoundTime = 0;
+    let lastNotifTime = 0;
+    let lastRiskNotified = 'NORMAL';
+    let latestLanIp = '';
 
     function getApiBase() {
       const saved = (localStorage.getItem(API_STORAGE_KEY) || '').trim();
@@ -1224,11 +1340,22 @@
       document.getElementById('emergency-toggle-lbl').textContent = isOpen ? 'Ocultar' : 'Ver protocolo';
     }
 
-    function toggleAudio() {
-      audioEnabled = !audioEnabled;
+    function syncAudioIcons() {
       document.getElementById('icon-audio-on').style.display = audioEnabled ? 'block' : 'none';
       document.getElementById('icon-audio-off').style.display = audioEnabled ? 'none' : 'block';
       document.getElementById('btn-audio').classList.toggle('muted', !audioEnabled);
+      const chkSound = document.getElementById('chk-sound');
+      const chkVib = document.getElementById('chk-vibrate');
+      if (chkSound) chkSound.checked = audioEnabled;
+      if (chkVib) chkVib.checked = vibrateEnabled;
+    }
+
+    function saveAlertPrefs() {
+      audioEnabled = !!document.getElementById('chk-sound').checked;
+      vibrateEnabled = !!document.getElementById('chk-vibrate').checked;
+      localStorage.setItem(SOUND_PREF_KEY, audioEnabled ? '1' : '0');
+      localStorage.setItem(VIBRATE_PREF_KEY, vibrateEnabled ? '1' : '0');
+      syncAudioIcons();
       if (audioEnabled) {
         try {
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1237,9 +1364,108 @@
       }
     }
 
-    function triggerPhoneAlert(level) {
-      if (level === 'ALERT' && navigator.vibrate) {
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      localStorage.setItem(SOUND_PREF_KEY, audioEnabled ? '1' : '0');
+      syncAudioIcons();
+      if (audioEnabled) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (e) {}
+      }
+    }
+
+    function updateNotifBadge() {
+      const lbl = document.getElementById('notif-perm-status');
+      if (!lbl) return;
+      if (!('Notification' in window)) {
+        lbl.textContent = 'No soportado';
+        return;
+      }
+      const p = Notification.permission;
+      lbl.textContent = p === 'granted' ? 'Activas' : (p === 'denied' ? 'Bloqueadas' : 'Pendientes');
+    }
+
+    async function requestPhoneNotifs() {
+      const msg = document.getElementById('notif-helper-msg');
+      if (!('Notification' in window)) {
+        msg.textContent = 'Este navegador no soporta Notification API.';
+        updateNotifBadge();
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        updateNotifBadge();
+        if (perm === 'granted') {
+          msg.textContent = 'Notificaciones activadas en Android. Probando aviso inicial...';
+          await showSystemNotification('NORMAL', 0, 0, true);
+        } else {
+          msg.textContent = 'Permiso denegado o pendiente (' + perm + '). Actívelo en ajustes de la app si lo desea.';
+        }
+      } catch (e) {
+        msg.textContent = 'No se pudo solicitar permiso: ' + e.message;
+      }
+    }
+
+    async function showSystemNotification(risk, d2, d5, isTest = false) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const now = Date.now();
+      if (!isTest && now - lastNotifTime < 15000 && risk === lastRiskNotified) return;
+      lastNotifTime = now;
+      lastRiskNotified = risk;
+
+      const title = isTest
+        ? 'MEP GLP-IoT · Aviso de prueba'
+        : (risk === 'ALERT' ? 'PELIGRO: Fuga de GLP detectada' : 'Precaución: Gas GLP elevado');
+      const body = isTest
+        ? 'Notificaciones y monitoreo de cocina comercial operativos.'
+        : 'Extractor 5 V (GPIO26) activado. Δ MQ-2: +' + Math.round(d2) + ' · Δ MQ-5: +' + Math.round(d5) + ' ADC.';
+      const opts = {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag: 'mep-glp-alert',
+        renotify: true,
+        vibrate: risk === 'ALERT' ? [300, 150, 300] : [180],
+      };
+
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, opts);
+            return;
+          }
+        }
+        new Notification(title, opts);
+      } catch (e) {}
+    }
+
+    function testPhoneNotification() {
+      if (!('Notification' in window) || Notification.permission !== 'granted') {
+        requestPhoneNotifs();
+        return;
+      }
+      showSystemNotification('ALERT', 540, 540, true);
+      document.getElementById('notif-helper-msg').textContent = 'Notificación de prueba enviada al celular.';
+    }
+
+    function testPhoneSiren() {
+      audioEnabled = true;
+      localStorage.setItem(SOUND_PREF_KEY, '1');
+      syncAudioIcons();
+      lastAlertSoundTime = 0;
+      triggerPhoneAlert('ALERT', 0, 0, true);
+      document.getElementById('notif-helper-msg').textContent = 'Sirena de prueba reproducida (audio desbloqueado).';
+    }
+
+    function triggerPhoneAlert(level, d2 = 0, d5 = 0, soundOnly = false) {
+      if (vibrateEnabled && level === 'ALERT' && navigator.vibrate) {
         try { navigator.vibrate([220, 120, 220]); } catch (e) {}
+      }
+      if (!soundOnly && (level === 'ALERT' || level === 'WARNING')) {
+        showSystemNotification(level, d2, d5, false);
       }
       if (!audioEnabled) return;
       const now = Date.now();
@@ -1405,7 +1631,17 @@
         document.getElementById('val-siren').textContent = sirenOn ? 'Sonando' : 'Inactiva';
 
         if (risk === 'ALERT' || risk === 'WARNING') {
-          triggerPhoneAlert(risk);
+          triggerPhoneAlert(risk, t.delta_mq2, t.delta_mq5, false);
+        } else {
+          lastRiskNotified = 'NORMAL';
+        }
+
+        if (c.lan_ip) {
+          latestLanIp = c.lan_ip;
+          const hostInp = document.getElementById('input-wifi-host');
+          if (hostInp && !hostInp.value && !localStorage.getItem(WIFI_HOST_KEY)) {
+            hostInp.value = c.lan_ip;
+          }
         }
 
         // Top connection pill
@@ -1605,7 +1841,78 @@
       }
     }
 
+    async function scanEsp32Wifi() {
+      const msgEl = document.getElementById('wifi-config-msg');
+      const chipsEl = document.getElementById('wifi-ssid-chips');
+      msgEl.textContent = 'Escaneando redes Wi-Fi cercanas desde el ESP32...';
+      chipsEl.innerHTML = '';
+      try {
+        const res = await fetch(apiUrl('/api/wifi/scan'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await res.json();
+        if (data.lan_ip) latestLanIp = data.lan_ip;
+        const nets = data.nets || (data.scan && data.scan.nets) || [];
+        if (!data.ok) {
+          msgEl.textContent = data.error || 'No se pudo escanear Wi-Fi.';
+          return;
+        }
+        if (!nets.length) {
+          msgEl.textContent = 'No se detectaron redes o el escaneo sigue en curso. Reintente en 2 segundos.';
+          return;
+        }
+        chipsEl.innerHTML = nets.map(n => {
+          const safeSsid = String(n.ssid || '').replace(/"/g, '&quot;');
+          return `<button type="button" class="ssid-chip" onclick="selectSsidChip(this)" data-ssid="${safeSsid}">${safeSsid} (${n.rssi || '?'} dBm)</button>`;
+        }).join('');
+        msgEl.textContent = nets.length + ' redes encontradas. Toca una para seleccionarla.';
+      } catch (e) {
+        msgEl.textContent = 'Error consultando /api/wifi/scan (' + e.message + ').';
+      }
+    }
+
+    function selectSsidChip(btn) {
+      document.getElementById('input-wifi-ssid').value = btn.getAttribute('data-ssid') || '';
+    }
+
+    function useDetectedLanIp() {
+      const msgEl = document.getElementById('wifi-config-msg');
+      if (latestLanIp) {
+        document.getElementById('input-wifi-host').value = latestLanIp;
+        msgEl.textContent = 'IP actual de la laptop asignada: ' + latestLanIp;
+      } else {
+        msgEl.textContent = 'Aún no se detecta la IP LAN de la laptop desde el servidor.';
+      }
+    }
+
+    async function configureEsp32Wifi() {
+      const ssid = document.getElementById('input-wifi-ssid').value.trim();
+      const password = document.getElementById('input-wifi-pass').value;
+      const mqtt_host = document.getElementById('input-wifi-host').value.trim();
+      const msgEl = document.getElementById('wifi-config-msg');
+      if (!ssid) {
+        msgEl.textContent = 'Ingrese o seleccione primero el nombre de la red Wi-Fi (SSID).';
+        return;
+      }
+      localStorage.setItem(WIFI_SSID_KEY, ssid);
+      if (mqtt_host) localStorage.setItem(WIFI_HOST_KEY, mqtt_host);
+      msgEl.textContent = 'Enviando credenciales al ESP32...';
+      try {
+        const res = await fetch(apiUrl('/api/wifi/configure'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ssid, password, mqtt_host })
+        });
+        const data = await res.json();
+        msgEl.textContent = data.message || data.error || 'Credenciales enviadas.';
+      } catch (e) {
+        msgEl.textContent = 'Error enviando configuración Wi-Fi (' + e.message + ').';
+      }
+    }
+
     document.getElementById('input-api-base').value = getApiBase();
+    document.getElementById('input-wifi-ssid').value = localStorage.getItem(WIFI_SSID_KEY) || '';
+    document.getElementById('input-wifi-host').value = localStorage.getItem(WIFI_HOST_KEY) || '';
+    syncAudioIcons();
+    updateNotifBadge();
     fetchState();
     fetchReports();
     setInterval(fetchState, 600);
